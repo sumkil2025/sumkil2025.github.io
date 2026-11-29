@@ -957,7 +957,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.11.29.2';
+const APP_VERSION='2026.11.29.3';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -8040,8 +8040,14 @@ function devSheets(all,year){
   {const aoa=[['','','부적합 장비, 폐기 대장'],[sub],[],
       ['NO.','날짜','폐기 장비 내역','','','관리자 확인','비고'],
       ['','','제품명','시리얼번호','폐기 사유','','']];
-    let no=0;for(const {e,l} of logs)if(DEV_GONE.includes(l.kind)&&inY(l.date))aoa.push([++no,dYmd(l.date),e.model,e.sn,l.kind==='back'?`반품 — ${l.reason||''}${l.detail?` (${l.detail})`:''}`:(l.reason||''),l.by||'',l.memo||'']);   /* 반품(초기 불량 등)도 부적합 장비로 함께 적는다 */
+    let no=0;for(const {e,l} of logs)if(l.kind==='disp'&&inY(l.date))aoa.push([++no,dYmd(l.date),e.model,e.sn,l.reason||'',l.by||'',l.memo||'']);
     out.push({name:'부적합장비대장',aoa,merges:['A4:A5','B4:B5','C1:F1','C4:E4','F4:F5','G4:G5'],cols:[5,12.5,16.2,12,19.5,14.5,14.2]});}
+  /* 반품대장 (v2026.11.29.3 — 사용자 2026-11-29 "반품 대장이 필요할 것 같기는 하네"): 초기 불량 등으로 공급업체에 돌려보낸 기기. 폐기(부적합장비대장)와 따로 적는다 */
+  {const aoa=[['','','반품 대장'],[sub],[],
+      ['NO.','반품일','반품 장비 내역','','','','고객','바꿔 받은 기기\n(시리얼번호)','확인자','비고'],
+      ['','','제품명','시리얼번호','반품 사유','증상','','','','']];
+    let no=0;for(const {e,l} of logs)if(l.kind==='back'&&inY(l.date)){const p=pn(l.pid);aoa.push([++no,dYmd(l.date),e.model,e.sn,l.reason||'',l.detail||'',p?p.name:'',l.newSn||'',l.by||'',l.memo||'']);}
+    out.push({name:'반품대장',aoa,merges:['A4:A5','B4:B5','C1:F1','C4:F4','G4:G5','H4:H5','I4:I5','J4:J5'],cols:[5,12.5,16.2,12,16,24,10,16,10,14.2]});}
   /* 사용자변경이력 — 한 줄에 사용자 3명, 넘치면 다음 줄에 이어서 */
   {const aoa=[['','','','기기 사용자 변경이력'],[sub],[],
       ['NO.','제품명','제품관리번호','사용자1','','비고','사용자2','','비고','사용자3',''],
@@ -8065,7 +8071,7 @@ function devExport(year){
   for(const s of sh){const ws=XLSX.utils.aoa_to_sheet(s.aoa);ws['!merges']=s.mergesR;ws['!cols']=s.cols.map(w=>({wch:w}));textFormatCells(ws,5,s.aoa.length-1);XLSX.utils.book_append_sheet(wb,ws,s.name);}
   XLSX.writeFile(wb,`양압기_기기관리대장_${year||'전체'}_${dYmd(fd(new Date()))}.xlsx`);
   const n=sh.map(s=>`${s.name} ${Math.max(0,s.aoa.length-5)}줄`).join(' · ');
-  showMsg('📥 기기 관리 대장',`엑셀 파일을 내려받았습니다 (${year?year+'년':'전체'}).\n${n}\n\n장비 점검·회수·A/S·폐기·반품은 기록한 것만(반품은 부적합장비대장에), 사용자 변경이력은 환자 정보의 S/N·계약 기간으로 만들었습니다.`);
+  showMsg('📥 기기 관리 대장',`엑셀 파일을 내려받았습니다 (${year?year+'년':'전체'}).\n${n}\n\n장비 점검·회수·A/S·폐기·반품은 기록한 것만, 사용자 변경이력은 환자 정보의 S/N·계약 기간으로 만들었습니다.`);
 }
 /* 기기 칸 (등록·고치기) */
 function devNextMgmt(date){
@@ -8164,7 +8170,7 @@ async function devSaveLog(){
   try{
     if(f.kind==='back'&&(!ed||ed.kind!=='back')){
       if(e.cur){showMsg('반품 확인',`이 기기는 지금 ${e.cur.name} 환자가 쓰고 있습니다.\n먼저 📋 환자 차트 › 🛠 고장·교체로 다른 기기로 바꿔 드리거나 반납(계약종료일)을 넣은 뒤 반품을 기록하세요.`);return;}
-      if(!await confirmModal('↩ 기기 반품',`S/N ${e.sn} 을(를) 반품으로 기록합니다.\n사유: ${v.reason}${v.detail?` · ${v.detail}`:''}${v.newSn?`\n바꿔 받은 기기: ${v.newSn}`:''}\n\n기기 상태가 '반품'으로 바뀌어 임대 안 나간 기기 · 수리 미발송에서 빠지고, 부적합장비대장에 들어갑니다.${v.newSn?'\n바꿔 받은 기기는 [기기 등록]으로 따로 넣어 주세요.':''}\n(잘못 넣었으면 이 기록을 지우면 다시 돌아옵니다)`,'반품으로 기록',true))return;
+      if(!await confirmModal('↩ 기기 반품',`S/N ${e.sn} 을(를) 반품으로 기록합니다.\n사유: ${v.reason}${v.detail?` · ${v.detail}`:''}${v.newSn?`\n바꿔 받은 기기: ${v.newSn}`:''}\n\n기기 상태가 '반품'으로 바뀌어 임대 안 나간 기기 · 수리 미발송에서 빠지고, 엑셀의 반품대장에 들어갑니다.${v.newSn?'\n바꿔 받은 기기는 [기기 등록]으로 따로 넣어 주세요.':''}\n(잘못 넣었으면 이 기록을 지우면 다시 돌아옵니다)`,'반품으로 기록',true))return;
     }
     if(f.kind==='disp'&&(!ed||ed.kind!=='disp')){
       if(e.cur){showMsg('폐기 확인',`이 기기는 지금 ${e.cur.name} 환자가 쓰고 있습니다.\n반납(계약종료일)부터 넣은 뒤 폐기를 기록하세요.`);return;}
@@ -8324,7 +8330,7 @@ function renderDev0(){
       <div class="cx-frow"><label>A/S 내역</label><input id="dvDetail" value="${esc(K==='back'?'':(dft.detail||''))}" placeholder="예: 메인보드 교체" style="flex:1;min-width:10rem"></div>
       <div class="cx-frow"><label>발송일</label><input type="date" id="dvSend" value="${esc(dft.send||'')}" style="width:9.5rem"></div>
       <div class="cx-frow"><label>완료·입고일</label><input type="date" data-done="1" id="dvDoneA" value="${esc(K==='as'?dft.done||'':'')}" style="width:9.5rem"><span class="hint">돌아오면 넣기</span></div></div>
-    <div class="dv-box dv-k${K==='back'?'':' hidden'}" data-k="back"><div class="t">반품 — 초기 불량 등으로 공급업체에 돌려보낸 기기 (엑셀 '부적합장비대장'에 함께 적힘)</div>
+    <div class="dv-box dv-k${K==='back'?'':' hidden'}" data-k="back"><div class="t">반품 — 초기 불량 등으로 공급업체에 돌려보낸 기기 (엑셀 '반품대장')</div>
       <div class="cx-frow"><label>고객</label><select id="dvPidB" style="flex:1;min-width:10rem">${pidOpts}</select></div>
       <div class="cx-frow"><label>반품 사유</label><input id="dvReasonB" value="${esc(K==='back'?(dft.reason||'초기 불량'):'초기 불량')}" placeholder="예: 초기 불량" style="flex:1;min-width:10rem"></div>
       <div class="cx-frow"><label>증상</label><input id="dvDetailB" value="${esc(K==='back'?(dft.detail||''):'')}" placeholder="예: 전원이 켜지지 않음" style="flex:1;min-width:10rem"></div>
@@ -9660,7 +9666,7 @@ window.__selftest=function(){
       if(st('PR-100').gaps.length===0&&x1b.st==='wait'&&st('X1').st==='idle'&&st('X1').idleDays===93&&s5a.st==='as'&&st('S5').st==='disp'&&/SD메모리카드/.test(devLogTxt(st('X9').lastChk,'')))ok13++;else console.warn('FAIL13-2',state.devLogs,devAll(T));
       const sh=devSheets(devAll(T,true),'2026'),S=n=>sh.find(x=>x.name===n)||{aoa:[]};
       const chk=S('장비점검체크').aoa[5]||[],us=S('사용자변경이력').aoa;
-      if(sh.length===5&&S('회수기기 관리대장').aoa.length===8&&S('AS관리대장').aoa.length===6&&S('부적합장비대장').aoa.length===6&&chk[4]==='有'&&chk[2]==='PASS'&&chk[9]==='20260715'
+      if(sh.length===6&&S('반품대장').aoa.length===5&&S('회수기기 관리대장').aoa.length===8&&S('AS관리대장').aoa.length===6&&S('부적합장비대장').aoa.length===6&&chk[4]==='有'&&chk[2]==='PASS'&&chk[9]==='20260715'
         &&us.length===8&&us.some(r=>r[3]==='시험A'&&r[4]==='20260105~20260630'&&r[6]==='시험B'&&r[7]==='20260710~사용중')&&sh.every(x=>x.mergesR.length===x.merges.length))ok13++;else console.warn('FAIL13-3',sh);
       /* 4: LMTS로 같은 S/N 새 환자가 들어왔는데 앞 환자 반납일이 없을 때 — 새 환자가 지금 사용자, 겹침 경고 / 표기 차이(하이픈·공백)도 같은 기기 */
       state.patients.push(P('D',{sn:'ZZ 50',rentStart:'2026-01-02'}),P('E',{sn:'zz-50',rentStart:'2026-07-20'}));
@@ -9704,10 +9710,10 @@ window.__selftest=function(){
         state.devLogs.push({id:'vb0',sn:'RB1',kind:'as',date:'2026-07-20',detail:'고장 접수',ship:true,send:'',done:'',pid:'',at:'2026-07-20T00:00:00.000Z',del:null,edits:[]});
         const b0=st('RB1'),g0=devDisposed('RB1');
         const lb={id:'vb1',sn:'RB1',kind:'back',date:'2026-07-22',reason:'초기 불량',detail:'전원 안 켜짐',newSn:'RB2',pid:'',at:'2026-07-22T00:00:00.000Z',del:null,edits:[]};state.devLogs.push(lb);
-        const b1=st('RB1'),sh9=devSheets(devAll(T,true),'2026').find(x=>x.name==='부적합장비대장'),row=(sh9.aoa||[]).find(r=>r[3]==='RB1')||[];
+        const b1=st('RB1'),shs=devSheets(devAll(T,true),'2026'),sh9=shs.find(x=>x.name==='반품대장')||{aoa:[]},row=sh9.aoa.find(r=>r[3]==='RB1')||[],inDisp=(shs.find(x=>x.name==='부적합장비대장')||{aoa:[]}).aoa.some(r=>r[3]==='RB1');
         lb.del='2026-07-23T00:00:00.000Z';const b2=st('RB1'),g2=devDisposed('RB1');lb.del=null;
         if(b0.st==='as'&&b0.asWait.length===1&&!g0&&b1.st==='back'&&b1.asWait.length===0&&devDisposed('RB1')&&devGoneKo('RB1')==='반품으로'&&devGoneKo('S5')==='폐기로'
-          &&devLogTxt(lb,'')==='↩ 반품 — 초기 불량 · 전원 안 켜짐 · 바꿔 받은 기기 RB2'&&row[4]==='반품 — 초기 불량 (전원 안 켜짐)'&&DEV_ST.back[0]==='반품'&&DEV_KIND_KO.back==='반품'
+          &&devLogTxt(lb,'')==='↩ 반품 — 초기 불량 · 전원 안 켜짐 · 바꿔 받은 기기 RB2'&&row[0]===1&&row[1]==='20260722'&&row[4]==='초기 불량'&&row[5]==='전원 안 켜짐'&&row[7]==='RB2'&&!inDisp&&sh9.aoa.length===6&&DEV_ST.back[0]==='반품'&&DEV_KIND_KO.back==='반품'
           &&b2.st==='as'&&!g2&&devLmtsWarn({...b1,lmtsLatest:{date:'2026-07-30'}}).length===0)ok13++;else console.warn('FAIL13-9',b0,g0,b1,row,b2,g2);}
     }catch(e){console.warn('FAIL13-x',e);}
     finally{state=saved;histBase=savedBase;histHold=savedHold;histSrcNext=savedSrc;}
