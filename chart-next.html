@@ -571,6 +571,19 @@
   .mgmodal textarea.ro,.mamodal textarea[readonly]{background:#fafbfe;color:#333}
   .mb-opts.mb-ata{background:#fffbea;border:1px solid #f0e2a4;border-radius:9px;padding:7px 11px}
   .mb-opts.mb-ata b{color:#7a5c00}
+  /* 📅 예약 발송 (2026-12-03) */
+  .mg-row>label.mg-wh,.mb-opts label.mg-wh,label.mg-wh{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font-size:.84rem;font-weight:700;color:var(--ink);cursor:pointer}
+  .mg-whn{font-size:.78rem;color:var(--muted)}.mg-whn.err{color:var(--red);font-weight:700}.mg-whn.on{color:#0e7490;font-weight:700}
+  .mb-opts.mb-when{background:#f3f8ff;border:1px solid #cfe0f7;border-radius:9px;padding:7px 11px}
+  .mb-opts.mb-when b{color:var(--navy)}
+  .mt-pv{white-space:pre-wrap;background:#fafbfe;border:1px solid var(--line);border-radius:9px;padding:8px 11px;margin:8px 0;font-size:.84rem;line-height:1.6;max-height:calc(30 * var(--vh));overflow:auto}
+  .ms-list{max-height:calc(58 * var(--vh));overflow:auto}
+  .ms-sec{font-size:.8rem;font-weight:700;color:var(--muted);margin:12px 0 6px}
+  .ms-it{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px}
+  .ms-it.past{background:#fafbfe}
+  .ms-it .ms-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.88rem}
+  .ms-it .ms-h .sp{flex:1}
+  .ms-it .ms-n{font-size:.8rem;color:var(--muted);margin-top:4px;line-height:1.6}
   .ma-sec{margin-top:18px;padding-top:14px;border-top:1px dashed var(--line)}
   .ma-sec h3{font-size:.96rem;margin:0 0 8px;color:var(--navy)}.ma-sec h3 small{font-weight:400;color:var(--muted);font-size:.76rem}
   .ma-on{display:flex;gap:7px;align-items:flex-start;font-size:.82rem;line-height:1.6;margin:6px 0}
@@ -957,7 +970,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.03.1';
+const APP_VERSION='2026.12.03.2';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -1773,7 +1786,8 @@ function enterApp(){
   }
   armAutolock();
   renderAll();
-  setTimeout(()=>{try{msgKeepAlive();}catch(e){}},4000);   /* 💬 문자 발송: 솔라피 키가 30일 미사용으로 꺼지지 않게 (실험실을 켜고 키를 넣은 업체만) */
+  setTimeout(()=>{try{msgKeepAlive();}catch(e){}},4000);
+  setTimeout(()=>{try{msgSchedTick();}catch(e){}},6000);   /* 📅 예약 시각이 지난 문자의 결과 확인 · 예약 뒤 달라진 사람 알림 */   /* 💬 문자 발송: 솔라피 키가 30일 미사용으로 꺼지지 않게 (실험실을 켜고 키를 넣은 업체만) */
   /* 저장 공간 80% 넘으면 한 번 알림 */
   setTimeout(()=>{if(!state)return;const u=lsUsage();if(u.pct>=0.8)showMsg('⚠️ 저장 공간 부족 주의',`브라우저 저장 공간을 ${Math.round(u.pct*100)}% 쓰고 있습니다 (약 ${man(u.total)} / ${man(LS_LIMIT)} 글자).\n\n💾 백업을 받아 두고 [⚙️ 설정 › 저장 공간]을 확인하세요. 계속 늘면 저장 방식을 옮겨야 합니다 — 문의해 주세요.`);},2500);
 }
@@ -6944,7 +6958,7 @@ function chartAutoItems(p){
       it.push({date:l.date,f:'dev',lab:'기기',txt:`🔧 ${DEV_KIND_KO[l.kind]} · S/N ${l.sn} — ${devLogTxt(l,'')}`});}}catch(e){console.warn('기기 기록 표시 실패',e);}
   try{for(const bt of (state.msgBatches||[])){if(!bt||!Array.isArray(bt.r))continue;   /* 💬 한꺼번에 보낸 문자(본인부담금 안내) — 문구는 묶음에 한 번만 저장돼 있고 [문구]로 다시 만들어 보여 줌 */
     for(const x of bt.r)if(x&&x.p===p.id)it.push({date:fd(new Date(bt.at)),f:'msg',lab:'문자',t:bt.at,msgb:bt.id+'|'+p.id,
-      txt:`💬 ${bt.ym?M(bt.ym)+'월분 ':''}본인부담금 안내 ${won(x.a)}원 (${x.k==='card'?'카드':'자동이체'}) → ${fmtPhone(x.to)} · ${bt.ata&&bt.ata[x.k]?'알림톡 · ':''}${msgStLabel(x.s,bt.via)}${x.s==='fail'&&(x.w||x.c)?` — ${x.w||x.c}`:''}${bt.by?` (${bt.by})`:''}`});}}catch(e){console.warn('문자 기록 표시 실패',e);}
+      txt:`💬 ${bt.ym?M(bt.ym)+'월분 ':''}본인부담금 안내 ${won(x.a)}원 (${x.k==='card'?'카드':'자동이체'}) → ${fmtPhone(x.to)} · ${bt.ata&&bt.ata[x.k]?'알림톡 · ':''}${msgRowLabel(bt,x)}${x.s==='fail'&&(x.w||x.c)?` — ${x.w||x.c}`:''}${bt.by?` (${bt.by})`:''}`});}}catch(e){console.warn('문자 기록 표시 실패',e);}
   for(const d of (p.docHist||[]))if(d&&d.at)it.push({date:d.at,f:'chg',lab:'서류',txt:`📄 ${d.phase==='swap'?`표준계약서 다시 씀 (기기 교체${d.sn?' · S/N '+d.sn:''})`:d.phase==='post'?'순응 후 처방전·표준계약서':'서류 일체'} 발행${d.pages&&d.pages.length?` ${d.pages.length}쪽`:''}${d.contractStart?` · 계약 날짜 ${d.contractStart}`:''}`});
   const liveN=new Set((state.notes||[]).filter(n=>n.pid===p.id&&!n.del).map(n=>n.id));
   for(const h of (state.hist||[]))if(h.pid===p.id){
@@ -7012,7 +7026,7 @@ function applyLabs0(){
   const rb=$('#btnDocboxRoster');if(rb)rb.classList.toggle('hidden',!labOn('docbox'));
   {const tb=$('#tabDocboxBtn');if(tb)tb.classList.toggle('hidden',!labOn('docbox'));}   /* 📁 위쪽 탭 줄의 [서류함] */
   {const cx=$('#claimxCard');if(cx)cx.classList.toggle('hidden',!labOn('claimx'));}   /* 📤 공단 청구 자동입력 파일 — 미리 보기는 업로드 파일 탭을 열 때 그린다 */
-  {const mOn=labOn('msg'),mb=$('#btnMonthMsg'),mx=$('#msgBox');if(mb)mb.classList.toggle('hidden',!mOn);if(mx)mx.classList.toggle('hidden',!mOn);}   /* 💬 문자 발송 */
+  {const mOn=labOn('msg'),mb=$('#btnMonthMsg'),mx=$('#msgBox');if(mb)mb.classList.toggle('hidden',!mOn);if(mx)mx.classList.toggle('hidden',!mOn);if(mOn)try{msgSchedBadge();}catch(e){}}   /* 💬 문자 발송 · 📅 걸려 있는 예약 수 */
   if(!dOn&&$('#tabs button.on')&&$('#tabs button.on').dataset.tab==='dev')showTab('month');
   if(on||labOn('dev')){const w=whoNow(),list=userList();
     $('#whoSel').innerHTML=`<option value="">누가 쓰나요?</option>${[...new Set([...list,...(w?[w]:[])])].map(x=>`<option ${x===w?'selected':''}>${esc(x)}</option>`).join('')}<option value="__add">+ 이름 추가…</option>`;
@@ -7482,7 +7496,7 @@ $('#tab-chart').addEventListener('click',e=>{
       if(v===inD)delete h.eff;else h.eff=v;persist();renderChart();});return;}
   if(act==='unsel'){chartKeepDraft();chartUI.formKey=null;chartUI.pid=null;chartUI.none=true;chartUI.edit=null;chartUI.olds=null;renderChart();return;}
   if(act==='msgView'){const [bid,pid]=String(b.dataset.bid||'').split('|'),bt=(state.msgBatches||[]).find(x=>x.id===bid),rx=bt&&bt.r.find(x=>x.p===pid);
-    if(rx)showMsg(`💬 보낸 문구 — ${fd(new Date(bt.at))}`,`${fmtPhone(rx.to)} · ${bt.ata&&bt.ata[rx.k]?`알림톡${bt.ata.sms!==false?'(못 받으면 문자로)':''} · `:''}${msgStLabel(rx.s,bt.via)}${rx.w?` (${rx.w})`:''}\n\n${msgBatchText(bt,rx)}`);return;}
+    if(rx)showMsg(`💬 보낸 문구 — ${fd(new Date(bt.at))}`,`${fmtPhone(rx.to)} · ${bt.ata&&bt.ata[rx.k]?`알림톡${bt.ata.sms!==false?'(못 받으면 문자로)':''} · `:''}${msgRowLabel(bt,rx)}${rx.w?` (${rx.w})`:''}\n\n${msgBatchText(bt,rx)}`);return;}
   if(!p)return;
   if(act==='msg'){chartKeepDraft();openMsgModal(p.id);return;}
   if(act==='docs'){openDocsFor(p.id);return;}
@@ -8762,10 +8776,57 @@ const msgTypeOf=t=>{const b=msgBytes(t);return !b?'':b<=90?'SMS':b<=2000?'LMS':'
 const msgCut=(t,max)=>{let n=0,o='';for(const ch of String(t||'')){n+=ch.codePointAt(0)<0x80?1:2;if(n>max)break;o+=ch;}return o;};
 const msgMobile=v=>{const d=digits(v);return /^01[016789]\d{7,8}$/.test(d)?d:'';};
 const koDate=s=>{const [y,mo,d]=String(s||'').split('-').map(Number);return y&&mo&&d?`${y}년 ${mo}월 ${d}일`:'';};
-const msgNight=()=>{const h=new Date().getHours();return h>=21||h<8;};
+const msgNightAt=d=>{const h=d.getHours();return h>=21||h<8;};
+const msgNight=()=>msgNightAt(new Date());
+/* ───── 📅 예약 발송 (2026-12-03) ─────
+   솔라피가 예약 시각을 받아 자기 서버에서 보낸다 — 발송 본문 맨 위의 scheduledDate(공식 SDK 가 send-many/detail 에 보내는 칸 · ISO 8601). 예약을 건 뒤에는 PC 를 꺼도 된다.
+   · 기록: 한 사람 = 기록(notes)의 msg.sch(예약 시각) + msg.st 'res' · 한꺼번에 = 묶음(msgBatches)의 sch + 줄의 s 'res' · 시험 발송 = settings.msg.schTests
+     'res'(예약됨) → 시각이 지난 뒤 솔라피에 물어 'ok'(dl 수신 확인 · pd 결과 기다림 · nr 결과를 읽지 못함 · rp 문자로 대신 감) / 'fail' / 'cxl'(예약 취소)
+   · 취소는 묶음(그룹) 단위뿐: DELETE /messages/v4/groups/{groupId}/schedule
+   · 문구 · 금액은 예약을 건 때의 값으로 굳는다 → 그 뒤 청구 · 연락처가 바뀐 사람은 msgSchedStale 이 찾아 알려 준다(취소하고 다시 예약)
+   실제 키로 아직 못 본 것: 예약 접수 답의 모양 · 취소 마감 · 조회 권한 · 알림톡이 문자로 대신 갔을 때의 조회 값 (docs/문자발송_설계메모.md §15 · §16) */
+const MSG_SCH_MIN=10,MSG_SCH_MAXD=30,MSG_SCH_HOUR=9;   /* 예약은 지금부터 10분 뒤 ~ 30일 안 · 권하는 시각 = 다음 아침 9시 */
+const msgZ2=n=>String(n).padStart(2,'0');
+const msgDtVal=d=>`${d.getFullYear()}-${msgZ2(d.getMonth()+1)}-${msgZ2(d.getDate())}T${msgZ2(d.getHours())}:${msgZ2(d.getMinutes())}`;   /* <input type="datetime-local"> 의 값 */
+const msgIsoLocal=d=>{const o=-d.getTimezoneOffset(),a=Math.abs(o);return `${msgDtVal(d)}:${msgZ2(d.getSeconds())}${o<0?'-':'+'}${msgZ2(Math.floor(a/60))}:${msgZ2(a%60)}`;};   /* 2026-12-04T09:00:00+09:00 — 시간대를 붙여 보낸다 */
+const msgSchTxt=iso=>{const d=new Date(iso);return isNaN(d)?'':`${d.getMonth()+1}/${d.getDate()} ${msgZ2(d.getHours())}:${msgZ2(d.getMinutes())}`;};
+const msgSchLong=d=>`${d.getMonth()+1}월 ${d.getDate()}일(${'일월화수목금토'[d.getDay()]}) ${msgZ2(d.getHours())}:${msgZ2(d.getMinutes())}`;
+function msgSchDefault(now){   /* 권하는 예약 시각 — 다음 아침 9시(아침 9시가 아직 넉넉히 남았으면 오늘 9시) */
+  now=now||new Date();const d=new Date(now.getFullYear(),now.getMonth(),now.getDate(),MSG_SCH_HOUR,0,0,0);
+  if(d.getTime()-now.getTime()<MSG_SCH_MIN*60000)d.setDate(d.getDate()+1);
+  return d;
+}
+function msgSchParse(v,now){   /* 예약 시각 검사 → {d} 또는 {err} */
+  now=now||new Date();const d=new Date(String(v||''));
+  if(!v||isNaN(d))return {err:'예약할 날짜와 시각을 넣어 주세요.'};
+  const gap=d.getTime()-now.getTime();
+  if(gap<MSG_SCH_MIN*60000)return {err:`예약 시각은 지금부터 ${MSG_SCH_MIN}분 뒤여야 합니다. 바로 보내려면 '지금'을 고르세요.`};
+  if(gap>MSG_SCH_MAXD*864e5)return {err:`예약은 ${MSG_SCH_MAXD}일 안으로만 걸 수 있습니다 — 문구와 금액이 예약을 건 때의 값으로 정해지기 때문입니다.`};
+  return {d};
+}
+/* '보내는 때' 칸 — W={when:'now'|'at', at:'YYYY-MM-DDTHH:MM', auto(밤이라 숨길이가 예약으로 맞춰 둠)}. 밤(21~8시)에 창을 열면 다음 아침 예약을 먼저 권한다 */
+function msgWhenInit(W,when){
+  W=W||{};
+  if(!W.when){W.when=when||(msgNight()?'at':'now');W.auto=!when&&W.when==='at';}
+  if(!W.at||msgSchParse(W.at).err)W.at=msgDtVal(msgSchDefault());
+  return W;
+}
+function msgWhenHtml(W,idp){
+  return `<label class="mg-wh"><input type="radio" name="${idp}When" value="now"${W.when==='now'?' checked':''}> 지금</label><label class="mg-wh"><input type="radio" name="${idp}When" value="at"${W.when==='at'?' checked':''}> 예약</label><input type="datetime-local" id="${idp}At" value="${esc(W.at)}" min="${msgDtVal(new Date(Date.now()+MSG_SCH_MIN*60000))}"${W.when==='at'?'':' disabled'}><span id="${idp}WhenNote"></span>`;
+}
+function msgWhenNote(W){   /* 예약이면 언제 나가는지 — 틀린 시각이면 왜 안 되는지 */
+  if(W.when!=='at')return {html:'',err:''};
+  const s=msgSchParse(W.at);
+  if(s.err)return {html:`<span class="mg-whn err">${esc(s.err)}</span>`,err:s.err};
+  return {html:`<span class="mg-whn on">→ ${esc(msgSchLong(s.d))}에 솔라피가 보냅니다</span>${msgNightAt(s.d)?' <span class="mg-whn err">밤 시간입니다</span>':''}${W.auto?` <span class="mg-whn">지금은 밤이라 아침으로 맞춰 두었습니다 — 바로 보내려면 '지금'</span>`:''}`,err:'',d:s.d};
+}
+function msgWhenBind(root,W,idp,onChange){
+  root.querySelectorAll(`input[name="${idp}When"]`).forEach(r=>{r.onchange=()=>{if(!r.checked)return;W.when=r.value;W.auto=false;const a=$('#'+idp+'At');if(a)a.disabled=W.when!=='at';onChange(true);};});
+  const a=$('#'+idp+'At');if(a)a.oninput=a.onchange=()=>{W.at=a.value;W.auto=false;onChange(false);};
+}
 const msgStLabel=(s,via)=>s==='ok'?'솔라피 접수':s==='xls'?'엑셀로 보냄(솔라피 콘솔)':s==='man'?'직접 보냄(기록만)':s==='fail'?'실패':'';
 const msgTyLabel=t=>t==='ATA'?'알림톡':String(t||'');
-const msgNoteLine=g=>`💬 ${fmtPhone(g.to)||g.to||''}${g.type?' · '+msgTyLabel(g.type):''} · ${msgStLabel(g.st)}${g.preset?' · '+g.preset:''}`;
+const msgNoteLine=g=>`💬 ${fmtPhone(g.to)||g.to||''}${g.type?' · '+msgTyLabel(g.type):''} · ${g.sch?msgSchLabel(g.st,g,g.sch):msgStLabel(g.st)}${g.sch&&g.st==='fail'&&(g.w||g.c)?` — ${g.w||'코드 '+g.c}`:''}${g.preset?' · '+g.preset:''}`;
 /* #{칸} 채우기 — 값이 없는 칸은 그대로 두고 miss 로 알려 준다(그대로 나가지 않게 보내기 전에 막음) */
 function msgFill(tpl,vars){
   const miss=[];
@@ -8876,26 +8937,29 @@ async function solapiCall(method,path,body){
 /* 메시지 하나 — 알림톡(x.kakao)은 text 대신 kakaoOptions(채널 · 템플릿 · 변수 값). 종류(ATA)는 솔라피가 templateId 를 보고 정한다.
    disableSms 가 false 면 카톡을 못 받을 때 템플릿 문구가 문자로 대신 나간다(그래서 from 이 필요 · subject 는 그 문자가 LMS 일 때의 제목). */
 const solapiMsg=(x,from,i)=>({to:x.to,from,...(x.kakao?{kakaoOptions:{pfId:x.kakao.pfId,templateId:x.kakao.templateId,variables:x.kakao.variables,disableSms:!!x.kakao.disableSms}}:{text:x.text}),...(x.subject?{subject:x.subject}:{}),customFields:{i:String(i)}});
-/* 한 번에 1,000건씩. 돌려주는 값: {res:[{ok,code,why,mid}|null …](null = 보내 보지 못함), gids:[], err(중간에 끊긴 오류)} */
-async function solapiSend(list){
-  const m=msgCfg(),from=digits(m.from),res=list.map(()=>null),gids=[];
+/* 한 번에 1,000건씩. 돌려주는 값: {res:[{ok,code,why,mid}|null …](null = 보내 보지 못함), gids:[], ack:[{gid,status,sch} 솔라피가 답한 묶음 상태 · 예약 시각], err(중간에 끊긴 오류)}
+   opt.at(Date) = 예약 발송 — 본문 맨 위에 scheduledDate. 예약 접수의 메시지별 코드를 실제 키로 아직 못 봤다 → 예약일 때는 접수 오류(1xxx)와 실패 목록에 든 것만 실패로 본다 */
+const solapiBody=(messages,sch)=>({messages,allowDuplicates:true,...(sch?{scheduledDate:sch}:{}),showMessageList:true});
+async function solapiSend(list,opt){
+  const m=msgCfg(),from=digits(m.from),res=list.map(()=>null),gids=[],ack=[],sch=opt&&opt.at?msgIsoLocal(opt.at):'';
   for(let s=0;s<list.length;s+=1000){
     const part=list.slice(s,s+1000);
     let r;
-    try{r=await solapiCall('POST','/messages/v4/send-many/detail',{messages:part.map((x,i)=>solapiMsg(x,from,s+i)),allowDuplicates:true,showMessageList:true});}
-    catch(e){if(!s)throw e;return {res,gids,err:e};}
+    try{r=await solapiCall('POST','/messages/v4/send-many/detail',solapiBody(part.map((x,i)=>solapiMsg(x,from,s+i)),sch));}
+    catch(e){if(!s)throw e;return {res,gids,ack,err:e};}
     if(r.groupInfo&&r.groupInfo.groupId)gids.push(r.groupInfo.groupId);
+    {const gi=r.groupInfo||{};ack.push({gid:String(gi.groupId||''),status:String(gi.status||''),sch:String(gi.scheduledDate||'')});}
     const bad=new Map(),good=new Map();
     for(const f of (Array.isArray(r.failedMessageList)?r.failedMessageList:[])){const i=f&&f.customFields&&f.customFields.i;bad.set(i!=null?'i'+i:'t'+digits(f&&f.to),f);}
     for(const g of (Array.isArray(r.messageList)?r.messageList:[])){const i=g&&g.customFields&&g.customFields.i;if(i!=null)good.set('i'+i,g);}
     part.forEach((x,i)=>{
       const g=good.get('i'+(s+i)),f=bad.get('i'+(s+i))||(g?null:bad.get('t'+x.to));   /* 번호로 맞추는 예비 길은 접수된 줄을 덮지 않는다(같은 번호를 쓰는 두 사람) */
       if(f)res[s+i]={ok:false,code:String(f.statusCode||''),why:String(f.statusMessage||''),mid:String(f.messageId||'')};
-      else if(g&&g.statusCode&&String(g.statusCode)!=='2000')res[s+i]={ok:false,code:String(g.statusCode),why:String(g.statusMessage||''),mid:String(g.messageId||'')};
+      else if(g&&g.statusCode&&(sch?/^1\d{3}$/.test(String(g.statusCode)):String(g.statusCode)!=='2000'))res[s+i]={ok:false,code:String(g.statusCode),why:String(g.statusMessage||''),mid:String(g.messageId||'')};
       else res[s+i]={ok:true,code:'2000',why:'',mid:String((g&&g.messageId)||'')};
     });
   }
-  return {res,gids,err:null};
+  return {res,gids,ack,err:null};
 }
 /* 솔라피에 연동해 둔 카카오톡 채널 · 알림톡 템플릿 목록(읽기만). 키에 카카오톡 조회 권한이 없으면 '권한 없음'으로 막힌다 → 그때는 손으로 넣는다 */
 async function solapiKakaoList(){
@@ -8903,6 +8967,19 @@ async function solapiKakaoList(){
     for(let n=0;n<20;n++){const r=await solapiCall('GET',path+(nk?'?startKey='+encodeURIComponent(nk):''));out.push(...(Array.isArray(r[key])?r[key]:[]));nk=String(r.nextKey||'');if(!nk)break;}
     return out;};
   return {chs:await page('/kakao/v2/channels','channelList'),tps:await page('/kakao/v2/templates','templateList')};
+}
+/* 예약 취소 — 묶음(그룹)째로만(공식 SDK removeReservationToGroup: "그룹 내 예약 발송 취소(메시지 실패 전체 처리 됨)") */
+const solapiUnschedule=gid=>solapiCall('DELETE',`/messages/v4/groups/${encodeURIComponent(gid)}/schedule`);
+/* 묶음의 메시지 상태 — {메시지 ID: {status,statusCode,reason,customFields,…}}. 솔라피의 messageList 는 메시지 ID 를 열쇠로 한 꾸러미(배열이 아님) · 한 번에 500건 · nextKey 로 이어 읽는다(solapi.com/developers/api/msg-getList) */
+async function solapiGroupMsgs(gid){
+  const out={};let nk='';
+  for(let n=0;n<20;n++){
+    const r=await solapiCall('GET',`/messages/v4/list?groupId=${encodeURIComponent(gid)}&limit=500${nk?'&startKey='+encodeURIComponent(nk):''}`),L=r.messageList;
+    if(Array.isArray(L)){for(const x of L)if(x&&x.messageId)out[x.messageId]=x;}
+    else if(L&&typeof L==='object')for(const k of Object.keys(L)){const x=L[k];if(x&&typeof x==='object')out[x.messageId||k]=x;}
+    nk=String(r.nextKey||'');if(!nk)break;
+  }
+  return out;
 }
 /* 접수 단계 실패 코드 → 할 일 (솔라피 Message Status Codes) */
 function msgCodeHelp(code){
@@ -9005,9 +9082,9 @@ function msgAddNote(p,o){
   const at=new Date().toISOString();
   if(!Array.isArray(state.notes))state.notes=[];
   state.notes.push({id:rid('n'),pid:p.id,date:fd(new Date()),by:whoNow(),via:'sms',kind:'msg',text:o.text,checks:null,sup:null,rx:null,next:null,at,upd:null,del:null,edits:[],
-    msg:{to:o.to,type:o.type||'',st:o.st,...(o.from?{from:o.from}:{}),...(o.mid?{mid:o.mid}:{}),...(o.gid?{gid:o.gid}:{}),...(o.preset?{preset:o.preset}:{})}});
+    msg:{to:o.to,type:o.type||'',st:o.st,...(o.from?{from:o.from}:{}),...(o.mid?{mid:o.mid}:{}),...(o.gid?{gid:o.gid}:{}),...(o.preset?{preset:o.preset}:{}),...(o.sch?{sch:o.sch}:{}),...(o.na?{na:1}:{}),...(o.ak?{ak:o.ak}:{})}});
 }
-function msgBatchAdd(B,rows,res,via,gids){
+function msgBatchAdd(B,rows,res,via,gids,sch,na,ak){   /* sch(Date) = 예약으로 건 묶음 — 접수된 줄은 'res'(예약됨), im = 그때 마스크 본인부담을 넣었는지(달라진 금액을 찾을 때 같은 셈으로) */
   const m=msgCfg(),tpl={};
   const done=rows.map((x,i)=>({x,r:res?res[i]:null})).filter(y=>via==='xls'||y.r);
   if(!done.length)return null;
@@ -9015,17 +9092,288 @@ function msgBatchAdd(B,rows,res,via,gids){
   for(const k of new Set(done.map(y=>y.x.k))){tpl[k]=T[k].text;if(via!=='xls'&&T[k].ata)ata[k]=T[k].ata.id;}
   const per=MSG_PER.filter(v=>Object.values(tpl).some(t=>t.includes('#{'+v+'}')));
   const cv={};for(const v of ['월','결제일','업체명','업체전화'])cv[v]=done[0].x.vars[v]||'';
-  const bt={id:rid('b'),at:new Date().toISOString(),by:whoNow(),ym:B.ym,tag:'bill',via,from:digits(m.from),tpl,cv,...(Object.keys(ata).length?{ata:{pf:m.ata.pfId,sms:m.ata.sms!==false,...ata}}:{}),...(gids&&gids.length?{gid:gids}:{}),
+  const bt={id:rid('b'),at:new Date().toISOString(),by:whoNow(),ym:B.ym,tag:'bill',via,from:digits(m.from),tpl,cv,...(Object.keys(ata).length?{ata:{pf:m.ata.pfId,sms:m.ata.sms!==false,...ata}}:{}),...(gids&&gids.length?{gid:gids}:{}),...(sch?{sch:sch.toISOString(),im:B.incMask?1:0,...(na?{na:1}:{}),...(ak?{ak}:{})}:{}),
     r:done.map(({x,r})=>{const v={};for(const k of per)v[k]=x.vars[k]||'';
-      return {p:x.p.id,to:x.to,a:x.amt,k:x.k,...(per.length?{v}:{}),s:via==='xls'?'xls':(r.ok?'ok':'fail'),...(r&&r.code&&r.code!=='2000'?{c:r.code}:{}),...(r&&!r.ok&&r.why?{w:String(r.why).slice(0,80)}:{}),...(r&&r.mid?{m:r.mid}:{})};})};
+      return {p:x.p.id,to:x.to,a:x.amt,k:x.k,...(per.length?{v}:{}),s:via==='xls'?'xls':(r.ok?(sch?'res':'ok'):'fail'),...(r&&r.code&&r.code!=='2000'?{c:r.code}:{}),...(r&&!r.ok&&r.why?{w:String(r.why).slice(0,80)}:{}),...(r&&r.mid?{m:r.mid}:{})};})};
   state.msgBatches.push(bt);return bt;
 }
 function msgBatchText(bt,x){return msgFill((bt.tpl||{})[x.k]||'',{...(bt.cv||{}),...(x.v||{}),본인부담금:won(x.a),결제방식:x.k==='card'?'카드 결제':'자동이체'}).text;}
-/* 그 달 본인부담금 안내를 이미 받은 사람 → {at,s} */
+/* 그 달 본인부담금 안내를 이미 받은(또는 예약된) 사람 → {at,s} · 예약으로 건 묶음이면 {sch,a,k,bid} 도 */
 function msgBillSent(ym){
   const mp=new Map();
-  for(const bt of (state.msgBatches||[]))if(bt&&bt.tag==='bill'&&bt.ym===ym)for(const x of (bt.r||[]))if(x.s==='ok'||x.s==='xls'){const o=mp.get(x.p);if(!o||o.at<bt.at)mp.set(x.p,{at:bt.at,s:x.s});}
+  for(const bt of (state.msgBatches||[]))if(bt&&bt.tag==='bill'&&bt.ym===ym)for(const x of (bt.r||[]))if(x.s==='ok'||x.s==='xls'||x.s==='res'){const o=mp.get(x.p);if(!o||o.at<bt.at)mp.set(x.p,{at:bt.at,s:x.s,...(bt.sch?{sch:bt.sch,a:x.a,k:x.k,bid:bt.id}:{})});}
   return mp;
+}
+
+/* ───── 📅 예약 건 다루기 ───── */
+const schSt=r=>r.o[r.sk];
+const schOpen=r=>schSt(r)==='res'||(schSt(r)==='ok'&&!!r.o.pd);   /* 아직 결과가 정해지지 않은 줄 */
+const schLive=(g,now)=>Date.parse(g.sch)>(now||Date.now())&&g.rows.some(r=>schSt(r)==='res');   /* 아직 나가지 않은 예약 */
+/* 예약으로 보낸 줄의 상태 글 — o = 상태가 적힌 줄(dl · pd · nr · rp) */
+function msgSchLabel(st,o,sch){
+  const t=msgSchTxt(sch);o=o||{};
+  if(st==='res')return Date.parse(sch)>Date.now()?`예약됨 ${t}`:`예약 ${t} — 시각 지남 · 결과 확인 전`;
+  if(st==='cxl')return `예약 취소(${t})`;
+  if(st==='fail')return `예약 발송 실패(${t})`;
+  if(st==='ok')return `예약 발송 ${t} · ${o.rp?'문자로 대신 감 · ':''}${o.dl?'수신 확인':o.nr?'결과는 솔라피 콘솔에서':o.pd?'결과 기다리는 중':'보냄'}`;
+  return '';
+}
+const msgRowLabel=(bt,x)=>bt.sch&&x.s!=='xls'?msgSchLabel(x.s,x,bt.sch):msgStLabel(x.s,bt.via);
+/* 솔라피 메시지 상태 → 숨길이 기록 값. 4000 = 수신 완료 · 2000/3000 = 아직 가는 중 · 1070 = 예약 취소 · 그 밖의 끝난 코드는 실패.
+   알림톡이 문자로 대신 갔을 때(replacements)의 정확한 모양은 실제로 못 봤다 → 대신 간 문자가 있으면 실패로 적지 않는다 */
+function msgStOf(x){
+  const c=String((x&&x.statusCode)||''),s=String((x&&x.status)||'').toUpperCase();
+  if(c==='4000')return {st:'ok',dl:1,c};
+  if(c==='1070')return {st:'cxl',c};
+  if(!c||c==='2000'||c==='3000'||s==='PENDING'||s==='SENDING')return {st:'ok',pd:1,c};
+  const rp=Array.isArray(x.replacements)?x.replacements.filter(Boolean):[];
+  if(rp.length)return {st:'ok',rp:1,c,...(rp.some(y=>String(y.statusCode||'')==='4000')?{dl:1}:{pd:1})};
+  return {st:'fail',c,w:String(x.reason||x.statusMessage||'').slice(0,80)};
+}
+/* 예약 건 모으기 — 한 사람(기록) · 한꺼번에(묶음) · 시험 발송을 같은 모양으로. rows[].o = 상태가 적힌 원래 줄, sk = 그 줄의 상태 칸 이름('st' 또는 's') */
+function msgSchedAll(){
+  if(!state)return [];
+  const out=[],pn=id=>{const p=state.patients.find(x=>x.id===id);return p?p.name:'(지운 환자)';};
+  for(const n of (state.notes||[]))if(n&&!n.del&&n.kind==='msg'&&n.msg&&n.msg.sch)
+    out.push({key:'n:'+n.id,kind:'one',sch:n.msg.sch,at:n.at,by:n.by||'',gids:n.msg.gid?[n.msg.gid]:[],o:n.msg,title:`${pn(n.pid)} ${fmtPhone(n.msg.to)}`,sub:[n.msg.type?msgTyLabel(n.msg.type):'',n.msg.preset||''].filter(Boolean).join(' · '),
+      rows:[{o:n.msg,sk:'st',mid:n.msg.mid||'',to:n.msg.to,name:pn(n.pid),pid:n.pid,i:0}]});
+  for(const bt of (state.msgBatches||[]))if(bt&&bt.sch&&Array.isArray(bt.r))
+    out.push({key:'b:'+bt.id,kind:'bill',sch:bt.sch,at:bt.at,by:bt.by||'',gids:Array.isArray(bt.gid)?bt.gid:[],o:bt,title:`${bt.ym?Number(bt.ym.slice(5))+'월분 ':''}본인부담금 안내`,sub:'',
+      rows:bt.r.map((x,i)=>({o:x,sk:'s',mid:x.m||'',to:x.to,name:pn(x.p),pid:x.p,i}))});
+  for(const t of ((state.settings.msg||{}).schTests||[]))if(t&&t.sch)
+    out.push({key:'t:'+t.id,kind:'test',sch:t.sch,at:t.at,by:t.by||'',gids:t.gid?[t.gid]:[],o:t,title:`시험 발송 ${fmtPhone(t.to)}`,sub:'',rows:[{o:t,sk:'st',mid:t.mid||'',to:t.to,name:'시험 발송',pid:'',i:0}]});
+  return out.sort((a,b)=>String(a.sch).localeCompare(String(b.sch)));
+}
+/* 예약을 건 뒤 달라진 사람 — 아직 나가지 않은 본인부담금 안내 예약에서. 예약된 문자는 예약할 때의 금액 · 번호로 나가므로 취소하고 다시 걸어야 한다 */
+function msgSchedStale(){
+  const out=[],now=Date.now();
+  if(!state)return out;
+  for(const bt of (state.msgBatches||[])){
+    if(!bt||!bt.sch||bt.tag!=='bill'||!bt.ym||!Array.isArray(bt.r)||Date.parse(bt.sch)<=now)continue;
+    for(const x of bt.r){
+      if(!x||x.s!=='res')continue;
+      const p=state.patients.find(q=>q.id===x.p);
+      if(!p){out.push({bt,x,name:'(지운 환자)',why:'환자를 지움'});continue;}
+      const b=msgBillOf(p,bt.ym,!!bt.im);
+      if(!b||b.amt<=0)out.push({bt,x,name:p.name,why:`이 달 청구가 없어졌거나 본인부담금이 0원(예약한 문자는 ${won(x.a)}원)`});
+      else if(b.amt!==x.a)out.push({bt,x,name:p.name,why:`금액 ${won(x.a)}원 → ${won(b.amt)}원`});
+      else if((b.card?'card':'cash')!==x.k)out.push({bt,x,name:p.name,why:`결제 방식이 ${b.card?'카드':'자동이체'}로 바뀜`});
+      else if(p.msgOff)out.push({bt,x,name:p.name,why:'문자를 받지 않는 환자로 표시됨'});
+      else if(msgMobile(p.phone)!==x.to)out.push({bt,x,name:p.name,why:`연락처가 바뀜(예약한 문자는 ${fmtPhone(x.to)} 로 감)`});
+    }
+  }
+  return out;
+}
+function msgSchedSet(r,v){
+  const o=r.o,key=()=>JSON.stringify([o[r.sk],o.dl,o.pd,o.nr,o.rp,o.c,o.w]),was=key();
+  o[r.sk]=v.st;
+  for(const k of ['dl','pd','nr','rp'])if(v[k])o[k]=1;else delete o[k];
+  if(v.c&&v.c!=='2000'&&v.c!=='4000')o.c=v.c;else delete o.c;
+  if(v.st==='fail'&&v.w)o.w=v.w;else delete o.w;
+  return key()!==was;
+}
+/* 솔라피에서 읽어 온 메시지 상태(M: 메시지 ID → 메시지 · null = 읽지 못함)를 예약 건의 줄에 적는다.
+   메시지 ID 가 기록에 없으면 보낼 때 붙인 차례(customFields.i)로 짝을 찾는다. 사흘이 지나도 결과 보고가 없는 줄은 그만 물어본다 */
+function msgSchedApply(g,M,now,force){
+  const MM=M||{},list=Object.values(MM),old=now-Date.parse(g.sch)>3*864e5,S={changed:0,dl:0,pd:0,nr:0,cxl:0,fails:[]};
+  for(const r of g.rows){
+    if(!(schOpen(r)||(force&&M&&schSt(r)==='ok'&&r.o.nr)))continue;
+    let x=(r.mid&&MM[r.mid])||list.find(y=>y&&y.customFields&&String(y.customFields.i)===String(r.i))||null;
+    if(!x&&g.rows.length===1&&list.length===1)x=list[0];
+    const v=x?msgStOf(x):((old||!M)?{st:'ok',nr:1}:null);
+    if(!v)continue;
+    if(v.pd&&old)delete v.pd;
+    if(!msgSchedSet(r,v))continue;
+    S.changed++;
+    if(v.st==='fail')S.fails.push({name:r.name,to:r.to,w:v.w||'',c:v.c||'',title:g.title});
+    else if(v.st==='cxl')S.cxl++;else if(v.dl)S.dl++;else if(v.pd)S.pd++;else if(v.nr)S.nr++;
+  }
+  return S;
+}
+/* 예약 시각이 지난 건의 결과를 솔라피에 물어 기록을 고친다. force = 사용자가 누름(읽지 못했던 건도 다시 물음).
+   조회 권한이 없는 키(문자 발송 권한만 고른 키)는 '권한 없음'으로 막힐 수 있다 → 그때는 "보낸 것으로 보고 결과는 솔라피 콘솔에서"(nr)로 적고 하루에 한 번만 다시 물어본다 */
+let msgSyncing=null,msgSyncErrAt=0,msgTickSeen='';
+function msgSchedSync(force){if(!msgSyncing)msgSyncing=msgSchedSync0(force).finally(()=>{msgSyncing=null;});return msgSyncing;}
+async function msgSchedSync0(force){
+  const T={groups:0,changed:0,dl:0,pd:0,nr:0,cxl:0,fails:[],err:null,noread:false};
+  if(!state||!labOn('msg')||!msgReady())return T;
+  const now=Date.now(),m=msgCfg(),add=S=>{T.changed+=S.changed;T.dl+=S.dl;T.pd+=S.pd;T.nr+=S.nr;T.cxl+=S.cxl;T.fails.push(...S.fails);};
+  const due=msgSchedAll().filter(g=>Date.parse(g.sch)+60000<=now&&g.rows.some(r=>schOpen(r)||(force&&schSt(r)==='ok'&&r.o.nr)));
+  if(!due.length)return T;
+  let blocked=!force&&!!m.schRead&&m.schRead.ok===false&&now-Date.parse(m.schRead.at||0)<864e5;
+  for(const g of due){
+    const last=g.o.ck?Date.parse(g.o.ck):0,waiting=!g.rows.some(r=>schSt(r)==='res');
+    if(!force&&waiting&&now-last<30*60000)continue;   /* 결과 보고를 기다리는 건은 30분에 한 번 */
+    if(blocked||!g.gids.length){add(msgSchedApply(g,null,now,force));continue;}
+    const M={};
+    try{for(const gid of g.gids)Object.assign(M,await solapiGroupMsgs(gid));}
+    catch(e){
+      if(!state)return T;
+      if(msgErrInfo(e).kind==='perm'){m.schRead={ok:false,at:new Date().toISOString(),...msgErrRaw(e)};T.noread=true;blocked=true;add(msgSchedApply(g,null,now,force));continue;}
+      T.err=e;break;   /* 닿지 못함 · 허용 IP · 키 — 그대로 두고 다음에 다시 */
+    }
+    if(!state)return T;
+    m.schRead={ok:true,at:new Date().toISOString()};T.groups++;
+    add(msgSchedApply(g,M,now,force));g.o.ck=new Date().toISOString();
+  }
+  if(T.changed||T.groups||T.noread)persist();
+  return T;
+}
+function msgSyncTxt(T){
+  const a=[T.dl?`수신 확인 ${T.dl}건`:'',T.pd?`결과 기다리는 중 ${T.pd}건`:'',T.cxl?`예약 취소 ${T.cxl}건`:'',T.nr?`결과를 읽지 못함 ${T.nr}건`:'',T.fails.length?`실패 ${T.fails.length}건`:''].filter(Boolean);
+  if(!a.length)return '';
+  return a.join(' · ')
+    +(T.fails.length?`\n\n— 나가지 못한 문자 —\n${T.fails.slice(0,12).map(f=>`· ${f.name} ${fmtPhone(f.to)} — ${f.w||'실패'}${f.c?` (코드 ${f.c})`:''}${msgCodeHelp(f.c)?` → ${msgCodeHelp(f.c)}`:''}`).join('\n')}${T.fails.length>12?`\n… 외 ${T.fails.length-12}건`:''}\n\n환자 차트 기록에 '예약 발송 실패'로 적었습니다. 원인을 고친 뒤 다시 보내세요.`:'')
+    +(T.nr?'\n\n결과를 읽지 못한 문자는 보낸 것으로 적었습니다 — 이 API Key 에 메시지 조회 권한이 없으면 이렇게 됩니다. 실제 결과는 솔라피 콘솔 › 메시지 발송 내역에서 볼 수 있습니다.':'');
+}
+/* 예약 접수 답 살피기 — 솔라피가 답한 묶음에 예약 시각이 그대로 적혀 왔는지. 없거나 다르면 알려 준다(실제 키로 답 모양을 보기 전이라, 걸렸는지 콘솔에서 한 번 보라는 안내) */
+function msgAckNote(out,at){
+  const a=((out&&out.ack)||[]).filter(x=>x.gid);
+  if(!a.length)return '솔라피의 답에 묶음 번호가 없습니다 — 예약이 걸렸는지 솔라피 콘솔 › 메시지 발송 내역에서 확인해 주세요. (📅 예약 목록에서 취소할 수 없습니다)';
+  const bad=a.find(x=>{const t=Date.parse(x.sch);return x.sch?(isNaN(t)||Math.abs(t-at.getTime())>90000):!/SCHEDUL|RESERV/i.test(x.status);});   /* 예약 시각이 없어도 묶음 상태가 '예약'이면 걸린 것으로 본다 */
+  if(!bad)return '';
+  const t=Date.parse(bad.sch);
+  return bad.sch&&!isNaN(t)?`솔라피가 적은 예약 시각이 다릅니다: ${msgSchLong(new Date(t))} (요청한 시각 ${msgSchLong(at)}) — 솔라피 콘솔 › 메시지 발송 내역에서 확인해 주세요.`
+    :`솔라피의 답에 예약 시각이 적혀 있지 않았습니다${bad.status?` (묶음 상태 ${bad.status})`:''} — 예약이 걸렸는지 솔라피 콘솔 › 메시지 발송 내역에서 한 번 확인해 주세요.`;
+}
+const msgAckRaw=out=>((out&&out.ack)||[]).map(x=>`${x.status||'-'}|${x.sch||'-'}`).join(',').slice(0,120);
+/* 예약 취소 — 줄에 적기(st = 'cxl') */
+function msgSchedMark(g,st,by,parts){
+  let n=0;
+  for(const r of g.rows)if(schSt(r)==='res'&&(!parts||parts.has(Math.floor(r.i/1000)))){msgSchedSet(r,{st});n++;}
+  if(n&&st==='cxl')g.o.cx={at:new Date().toISOString(),by:by||''};
+  return n;
+}
+async function msgSchedCancel(key){
+  const g=msgSchedAll().find(x=>x.key===key);if(!g)return false;
+  const n=g.rows.filter(r=>schSt(r)==='res').length;if(!n)return false;
+  if(Date.parse(g.sch)<=Date.now()){await showMsg('예약 시각이 지났습니다','이미 나갔을 수 있어 취소할 수 없습니다.\n[🔄 결과 확인]을 눌러 어떻게 됐는지 보세요.');return false;}
+  if(!g.gids.length){await showMsg('여기서는 취소할 수 없습니다','솔라피가 준 묶음 번호가 기록에 없습니다.\n솔라피 콘솔 › 메시지 발송 내역에서 예약을 취소해 주세요.');return false;}
+  if(!await confirmModal('📅 예약 취소',`${g.title}\n${msgSchLong(new Date(g.sch))} 예약 · ${n}건\n\n${n>1?`한꺼번에 건 예약은 한 사람만 뺄 수 없습니다 — 이 예약의 ${n}건이 모두 취소됩니다.\n`:''}취소한 뒤에는 다시 예약하거나 바로 보낼 수 있습니다. 취소할까요?`,'예약 취소',true,'그대로 두기'))return false;
+  if(!state)return false;
+  const okP=new Set();let bad=null;
+  for(let i=0;i<g.gids.length;i++){try{await solapiUnschedule(g.gids[i]);okP.add(i);}catch(e){bad=bad||e;}}
+  if(!state)return false;
+  const g2=msgSchedAll().find(x=>x.key===key);   /* 기다리는 동안 자료가 바뀌었을 수 있어 다시 찾음 */
+  let c=0;
+  if(g2&&okP.size){c=msgSchedMark(g2,'cxl',whoNow(),okP.size===g.gids.length?null:okP);persist();}
+  if(bad){
+    const inf=msgErrNote(bad)||msgErrInfo(bad),raw=`<div class="raw">솔라피가 보낸 말: ${esc(String(bad.code||''))}${bad.msg?' — '+esc(String(bad.msg)):''}${bad.status?` (HTTP ${Number(bad.status)})`:''}</div>`;
+    await msgDlg('⚠️ 예약을 취소하지 못했습니다',`<b>${esc(inf.kind==='other'?'솔라피가 취소 요청을 받지 않았습니다':inf.title)}</b><div style="margin-top:6px">${inf.kind==='other'?'예약 시각이 너무 가깝거나 이미 나갔을 때 이렇게 될 수 있습니다. [🔄 결과 확인]으로 어떻게 됐는지 보세요.'+raw:inf.html}</div><div style="margin-top:10px">${c?`${c}건은 취소됐고, 나머지는 `:'예약은 '}<b>그대로 걸려 있습니다</b>. 급하면 <a href="${SOLAPI_CONSOLE}" target="_blank" rel="noopener">솔라피 콘솔</a> › 메시지 발송 내역에서 직접 취소할 수 있습니다.</div>`,[['닫기',true,'primary']],620);
+    return false;
+  }
+  docboxNote(`📅 예약 ${c}건을 취소했습니다 — 문자는 나가지 않습니다`,6000);
+  return true;
+}
+/* 📅 예약 목록 창 — 돌려주는 값: {act:'cancel',key} · {act:'sync'} · undefined(닫기) */
+function msgSchedDlg(){
+  const now=Date.now(),all=msgSchedAll(),stale=msgSchedStale(),sr=(state.settings.msg||{}).schRead;
+  const live=all.filter(g=>schLive(g,now)),past=all.filter(g=>!schLive(g,now)&&now-Date.parse(g.sch)<45*864e5).reverse().slice(0,40);
+  const names=rs=>{const a=rs.map(r=>r.name);return esc(a.slice(0,10).join(' · '))+(a.length>10?` 외 ${a.length-10}명`:'');};
+  const made=g=>`${esc(g.by?g.by+' · ':'')}${esc(msgSchTxt(g.at))}에 예약함`;
+  const liveHtml=g=>{
+    const rs=g.rows.filter(r=>schSt(r)==='res'),st=g.kind==='bill'?stale.filter(s=>'b:'+s.bt.id===g.key):[];
+    return `<div class="ms-it"><div class="ms-h"><b>📅 ${esc(msgSchLong(new Date(g.sch)))}</b><span>${esc(g.title)}${g.kind==='bill'?` · ${rs.length}명`:''}${g.sub?' · '+esc(g.sub):''}</span><span class="sp"></span><button type="button" class="btn sm danger" data-cxl="${esc(g.key)}">예약 취소</button></div>
+      <div class="ms-n">${g.kind==='bill'?names(rs)+'<br>':''}${made(g)}${g.o.na?' · <b style="color:var(--red)">⚠️ 솔라피의 답에서 예약 시각을 확인하지 못했습니다 — 솔라피 콘솔에서 확인</b>':''}</div>
+      ${st.length?`<div class="mg-note warn" style="margin:7px 0 0">⚠️ 예약한 뒤 달라진 사람 ${st.length}명 — 예약된 문자는 <b>예약할 때의 내용</b>으로 나갑니다. 이 예약을 취소한 뒤 다시 예약하세요.<br>${st.slice(0,8).map(s=>`· ${esc(s.name)} — ${esc(s.why)}`).join('<br>')}${st.length>8?`<br>… 외 ${st.length-8}명`:''}</div>`:''}</div>`;
+  };
+  const pastHtml=g=>{
+    const c={res:0,dl:0,pd:0,nr:0,ok:0,cxl:0,fail:0},fails=[];
+    for(const r of g.rows){const s=schSt(r);if(s==='res')c.res++;else if(s==='cxl')c.cxl++;else if(s==='fail'){c.fail++;fails.push(r);}else if(s==='ok'){if(r.o.dl)c.dl++;else if(r.o.pd)c.pd++;else if(r.o.nr)c.nr++;else c.ok++;}}
+    const parts=[c.dl?`수신 확인 ${c.dl}`:'',c.ok?`보냄 ${c.ok}`:'',c.pd?`결과 기다리는 중 ${c.pd}`:'',c.nr?`결과는 솔라피 콘솔에서 ${c.nr}`:'',c.res?`<b style="color:#8a4b0b">결과 확인 전 ${c.res}</b>`:'',c.cxl?`예약 취소 ${c.cxl}`:'',c.fail?`<b style="color:var(--red)">실패 ${c.fail}</b>`:''].filter(Boolean);
+    return `<div class="ms-it past"><div class="ms-h"><b>${esc(msgSchTxt(g.sch))}</b><span>${esc(g.title)}${g.kind==='bill'?` · ${g.rows.length}명`:''}</span><span class="sp"></span><span>${parts.join(' · ')}</span></div>
+      ${fails.length?`<div class="ms-n" style="color:var(--red)">${fails.slice(0,8).map(r=>`· ${esc(r.name)} ${esc(fmtPhone(r.to))} — ${esc(r.o.w||'실패')}${r.o.c?` (코드 ${esc(r.o.c)})`:''}${msgCodeHelp(r.o.c)?' → '+esc(msgCodeHelp(r.o.c)):''}`).join('<br>')}${fails.length>8?`<br>… 외 ${fails.length-8}명`:''}</div>`:''}</div>`;
+  };
+  return dlgQueue((finish,mark)=>{
+    $('#dlgHost').innerHTML=`<div class="modalBack" id="msBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:740px">
+      <h3>📅 예약된 문자 <small style="font-weight:400;color:var(--muted)">솔라피 서버에 걸려 있어 이 컴퓨터를 꺼도 그 시각에 나갑니다</small></h3>
+      <div class="ms-list">
+        <div class="ms-sec">앞으로 나갈 예약 ${live.length}건</div>
+        ${live.map(liveHtml).join('')||`<div class="hint" style="padding:4px 2px 10px">걸려 있는 예약이 없습니다. 문자 창 · 본인부담금 안내 창의 <b>보내는 때</b>에서 <b>예약</b>을 고르면 여기에 나옵니다.</div>`}
+        ${past.length?`<div class="ms-sec">지난 예약 <span style="font-weight:400">(최근 45일)</span></div>${past.map(pastHtml).join('')}`:''}
+      </div>
+      <div class="hint" style="margin-top:8px;line-height:1.6">취소는 예약 시각 전까지, 솔라피에 등록한 인터넷(허용 IP)에서 됩니다. 결과(수신 확인 · 실패)는 시각이 지난 뒤 숨길이를 열어 두면 저절로 확인합니다.${sr&&sr.ok===false?' <b>이 API Key 로는 발송 결과를 읽지 못했습니다</b>(키 권한에 메시지 조회가 없을 때) — 결과는 솔라피 콘솔 › 메시지 발송 내역에서 보세요.':''}</div>
+      <div class="actions"><button class="btn" data-act="sync" title="예약 시각이 지난 문자가 실제로 갔는지 솔라피에 다시 물어봅니다">🔄 결과 확인</button><span style="flex:1"></span><button class="btn primary" data-act="close">닫기</button></div></div></div>`;
+    const back=$('#msBack'),done=v=>{$('#dlgHost').innerHTML='';finish(v);};
+    back.addEventListener('click',e=>{
+      const c=e.target.closest('[data-cxl]');if(c){done({act:'cancel',key:c.dataset.cxl});return;}
+      const a=e.target.closest('[data-act]');if(a){done(a.dataset.act==='sync'?{act:'sync'}:undefined);return;}
+      if(e.target.id==='msBack')done(undefined);
+    });
+  });
+}
+function openMsgSched(){return msgOnce('sched',async()=>{
+  if(!state)return;
+  let cancelled=false;
+  for(;;){
+    const a=await msgSchedDlg();
+    if(!a||!state)break;
+    if(a.act==='cancel'){if(await msgSchedCancel(a.key))cancelled=true;}
+    else if(a.act==='sync'){
+      const T=await msgSchedSync(true);if(!state)break;
+      if(T.err)await msgErrShow(T.err);
+      else await showMsg('🔄 결과 확인',msgSyncTxt(T)||'새로 확인할 것이 없습니다 — 예약 시각이 지난 문자가 없거나 이미 다 확인했습니다.');
+    }
+    if(!state)break;
+  }
+  if(!state)return;
+  msgSchedBadge();
+  if(msgUI.bill&&$('#mbBack')){if(cancelled){msgUI.bill.sel=null;msgUI.bill.okIds=null;}msgBillDraw();}   /* 취소한 사람은 '아직 안 보낸 사람'으로 돌아가 다시 골라진다 */
+  else if(!$('#modalHost').firstElementChild)renderAll();
+});}
+/* 월별 청구의 💬 단추에 걸려 있는 예약 수 · 달라진 사람이 있으면 ⚠️ */
+function msgSchedBadge(){
+  const b=$('#btnMonthMsg');if(!b||!state)return;
+  let live=0,stale=0;
+  try{if(labOn('msg')){const now=Date.now();live=msgSchedAll().filter(g=>g.kind!=='test'&&schLive(g,now)).length;if(live)stale=msgSchedStale().length;}}catch(e){}
+  b.textContent=`💬 본인부담금 안내 문자${live?` · 📅 예약 ${live}건`:''}${stale?' ⚠️':''}`;
+  b.style.borderColor=stale?'var(--red)':'';
+}
+/* 열 때 한 번 · 열어 둔 동안 5분마다: 예약 시각이 지난 건의 결과를 조용히 확인하고, 나가지 못한 것 · 예약 뒤 달라진 사람이 있으면 알려 준다 */
+function msgSchedTick(){
+  if(!state||!labOn('msg'))return;
+  try{const st=msgSchedStale(),sig=st.map(s=>s.bt.id+'|'+s.x.p+'|'+s.why).join(',');
+    if(st.length&&sig!==msgTickSeen)docboxNote(`⚠️ 예약한 안내 문자 가운데 내용이 달라진 사람이 ${st.length}명 있습니다 — 💬 본인부담금 안내 문자 › 📅 예약 목록`,10000);
+    msgTickSeen=sig;msgSchedBadge();}catch(e){}
+  if(Date.now()-msgSyncErrAt<30*60000)return;
+  msgSchedSync(false).then(T=>{
+    if(!state||!T)return;
+    if(T.err){msgSyncErrAt=Date.now();return;}
+    if(!T.changed)return;
+    msgSchedBadge();
+    if(T.fails.length)showMsg('📅 예약한 문자 가운데 나가지 못한 것이 있습니다',msgSyncTxt(T));
+    else docboxNote(`📅 예약 문자 결과 — ${msgSyncTxt(T).split('\n')[0]}`,7000);
+  }).catch(()=>{});
+}
+setInterval(()=>{try{msgSchedTick();}catch(e){}},5*60000);
+/* 나에게 보내 보기 — 받을 번호를 그 자리에서 마음대로 바꿀 수 있다(다른 휴대폰으로도 확인 · 사용자 2026-12-03). opt.when = '보내는 때'도 같이(설정의 시험 발송: 예약이 되는지 내 번호로 먼저 봄)
+   돌려주는 값: {to,keep(내 번호로 기억),at(예약 시각 또는 null)} · 닫으면 null. introHtml 은 이 파일이 만든 글만(바깥 글자는 esc) */
+function msgAskTo(title,introHtml,opt){
+  opt=opt||{};const m=msgCfg(),W=opt.when?msgWhenInit({},'now'):null;
+  return dlgQueue((finish,mark)=>{
+    $('#dlgHost').innerHTML=`<div class="modalBack" id="mtBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:600px">
+      <h3>${esc(title)}</h3><div class="mg-help">${introHtml}</div>
+      <div class="mg-row" style="margin-top:12px"><label>받을 번호</label><input id="mtTo" value="${esc(fmtPhone(m.testTo)||m.testTo)}" placeholder="010-" inputmode="tel" autocomplete="off" style="width:160px"><span class="hint">확인할 휴대폰 번호 — 마음대로 바꿀 수 있습니다</span></div>
+      ${W?`<div class="mg-row"><label>보내는 때</label>${msgWhenHtml(W,'mt')}</div>`:''}
+      <label class="mg-off" style="margin-top:0"><input type="checkbox" id="mtKeep"${m.testTo?'':' checked'}> 이 번호를 '내 번호'로 기억 <span class="hint">— 다음에 이 번호가 먼저 나옵니다</span></label>
+      <div class="mg-note warn hidden" id="mtErr" style="margin:10px 0 0"></div>
+      <div class="actions"><button class="btn" id="mtNo">닫기</button><button class="btn primary" id="mtYes">보내기</button></div></div></div>`;
+    const back=$('#mtBack'),done=v=>{$('#dlgHost').innerHTML='';finish(v);},err=t=>{const e=$('#mtErr');e.textContent=t;e.classList.toggle('hidden',!t);};
+    const note=()=>{if(!W)return;$('#mtWhenNote').innerHTML=msgWhenNote(W).html;$('#mtYes').textContent=W.when==='at'?'예약하기':'보내기';err('');};
+    if(W)msgWhenBind(back,W,'mt',note);
+    note();
+    $('#mtNo').onclick=()=>done(null);
+    back.onclick=e=>{if(e.target.id==='mtBack')done(null);};
+    $('#mtYes').onclick=()=>{
+      const to=msgMobile($('#mtTo').value);
+      if(!to){err('휴대폰 번호(010 …)를 넣어 주세요. 일반 전화로는 문자를 보낼 수 없습니다.');$('#mtTo').focus();return;}
+      let at=null;
+      if(W&&W.when==='at'){const s=msgSchParse(W.at);if(s.err){err(s.err);return;}at=s.d;}
+      done({to,keep:$('#mtKeep').checked,at});
+    };
+    $('#mtTo').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#mtYes').click();}});
+    setTimeout(()=>{const x=$('#mtTo');if(x){x.focus();x.select();}},0);
+  });
 }
 
 /* ───── 한 사람에게 보내기 (환자 관리 💬 · 환자 차트 💬 문자) ───── */
@@ -9038,13 +9386,16 @@ const ataMetaHtml=t=>{const n=[...String(t||'')].length,ty=msgTypeOf(t),fb=msgCf
 function openMsgModal(pid,draft){
   const p=state.patients.find(x=>x.id===pid);if(!p)return;
   const m=msgCfg(),ym=curYM(),vars=msgVarsFor(p,ym),ready=msgReady();
-  const d=draft||{to:fmtPhone(p.phone),text:'',tid:'',dirty:false};
+  const d=draft||{to:fmtPhone(p.phone),text:'',tid:'',dirty:false};d.W=msgWhenInit(d.W);
+  const pend=msgSchedAll().filter(g=>schLive(g)&&g.rows.some(r=>r.pid===p.id&&schSt(r)==='res'));   /* 이 환자에게 걸려 있는 예약 */
   const AT=ataOn()?ataList():[];if(!d.av)d.av={};if(d.ata&&!AT.some(t=>t.id===d.ata))d.ata='';   /* d.ata = 고른 알림톡 템플릿 · d.av = 손으로 고친 빈칸 값 */
   const lastN=(state.notes||[]).filter(n=>n.pid===p.id&&!n.del&&n.kind==='msg').sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];
   $('#modalHost').innerHTML=`<div class="modalBack" id="mgBack"><div class="modal mgmodal">
     <h3>💬 문자 보내기 — ${esc(p.name)} <small style="font-weight:400;color:var(--muted)">${esc(p.mgmtCode||'')}${lastN?` · 마지막 문자 ${esc(lastN.date.slice(5))}`:''}</small></h3>
     ${ready?'':`<div class="mg-note amber">아직 솔라피 키 · 발신번호가 없어 여기서 바로 보낼 수는 없습니다 (⚙️ 설정 › 💬 문자 발송). 그동안은 <b>[📋 문구 복사]</b>로 휴대폰이나 솔라피 콘솔에서 보내고 <b>[📝 기록만 남기기]</b>를 누르세요.</div>`}
+    ${pend.length?`<div class="mg-note">📅 이 환자에게 <b>예약된 문자가 ${pend.length}건</b> 있습니다 — ${pend.map(g=>esc(msgSchTxt(g.sch)+' '+(g.kind==='bill'?g.title:'문자'))).join(' · ')} <button type="button" class="btn sm" id="mgSchedBtn">📅 예약 목록</button></div>`:''}
     <div class="mg-row"><label>받는 번호</label><input id="mgTo" value="${esc(d.to)}" inputmode="tel" autocomplete="off" style="width:150px"><button type="button" class="btn sm" id="mgToCopy" title="번호 복사">복사</button><span class="hint">환자 연락처 — 이번만 다른 번호로 보내려면 고치세요</span></div>
+    <div class="mg-row"><label>보내는 때</label>${msgWhenHtml(d.W,'mg')}</div>
     <div class="mg-row top"><label>프리셋</label><div class="mg-chips" id="mgChips">${m.presets.map(t=>`<button type="button" class="mg-chip${t.id===d.tid?' on':''}" data-tid="${esc(t.id)}" title="${esc(t.text)}">${esc(t.name)}</button>`).join('')}<button type="button" class="btn sm" id="mgPresetBtn" title="문구를 더하고 고치고 지웁니다">⚙️ 프리셋 관리</button></div></div>
     ${AT.length?`<div class="mg-row top"><label>알림톡</label><div class="mg-chips" id="mgAtaChips">${AT.map(t=>`<button type="button" class="mg-chip ata${t.id===d.ata?' on':''}" data-aid="${esc(t.id)}" title="${esc(t.content)}">${esc(t.name||t.id)}</button>`).join('')}<span class="hint">카톡으로 보내는 검수받은 문구</span></div></div>`:''}
     <div id="mgAtaVars"></div>
@@ -9056,7 +9407,7 @@ function openMsgModal(pid,draft){
       <span style="flex:1"></span><button class="btn" id="mCancel">닫기</button><button class="btn primary" id="mgSend"${ready?'':' disabled title="⚙️ 설정 › 💬 문자 발송에 솔라피 키 · 발신번호를 넣으면 켜집니다"'}>보내기</button></div>
   </div></div>`;
   const T=$('#mgText'),close=()=>{$('#modalHost').innerHTML='';};
-  const cur=()=>({to:$('#mgTo').value,text:T.value,tid:d.tid,dirty:d.dirty,ata:d.ata,av:d.av});
+  const cur=()=>({to:$('#mgTo').value,text:T.value,tid:d.tid,dirty:d.dirty,ata:d.ata,av:d.av,W:d.W});
   const ataDraw=()=>{   /* 알림톡 템플릿을 골랐을 때: 빈칸 값 넣는 칸 + 문구는 읽기만(검수받은 문구는 고칠 수 없다) */
     const t=d.ata?ataTpl(d.ata):null,box=$('#mgAtaVars');if(!box)return;
     T.readOnly=!!t;T.classList.toggle('ro',!!t);
@@ -9071,8 +9422,10 @@ function openMsgModal(pid,draft){
     $('#mgCount').innerHTML=d.ata?ataMetaHtml(text):msgMetaHtml(text);
     if(left.length)w.push(`<div class="mg-note warn">채우지 못한 칸이 남아 있습니다: <b>${esc(left.join(' '))}</b> — ${left.some(x=>/본인부담금/.test(x))?`이 환자는 ${Number(ym.slice(5))}월 청구가 없거나 본인부담금이 0원입니다. `:''}${left.some(x=>/업체전화/.test(x))?'문의 전화는 ⚙️ 설정 › 💬 문자 발송의 "문의 전화(문구용)"에 넣어 두면 채워집니다. ':''}${d.ata?'위 빈칸에 값을 넣어 주세요.':'직접 고쳐 쓰거나 지워 주세요.'} 이대로는 보낼 수 없습니다.</div>`);
     if($('#mgOff').checked)w.push('<div class="mg-note warn">문자를 받지 않는 환자로 표시되어 있습니다.</div>');
-    if(msgNight())w.push('<div class="mg-note amber">지금은 밤 9시 ~ 아침 8시입니다. 받는 분께 실례가 될 수 있습니다.</div>');
+    if(d.W.when==='now'&&msgNight())w.push('<div class="mg-note amber">지금은 밤 9시 ~ 아침 8시입니다. 받는 분께 실례가 될 수 있습니다 — 위 <b>보내는 때</b>에서 <b>예약</b>을 고르면 아침에 나가게 할 수 있습니다.</div>');
     $('#mgWarn').innerHTML=w.join('');
+    $('#mgWhenNote').innerHTML=msgWhenNote(d.W).html;
+    {const sb=$('#mgSend');if(sb&&!sb.dataset.busy)sb.textContent=d.W.when==='at'?'예약하기':'보내기';}
   };
   const check=()=>{
     const to=msgMobile($('#mgTo').value),text=T.value.trim();
@@ -9119,20 +9472,29 @@ function openMsgModal(pid,draft){
   });
   $('#mgSend').onclick=()=>msgOnce('one',async()=>{
     const v=check();if(!v)return;
-    const q0=state.patients.find(x=>x.id===pid);
-    if(!await confirmModal(v.ata?'💬 알림톡 보내기':'💬 문자 보내기',`${p.name} · 받는 번호 ${fmtPhone(v.to)}\n보내는 번호 ${fmtPhone(msgCfg().from)} · ${msgTyLabel(v.type)} · 약 ${MSG_PRICE[v.type]}원(부가세 별도)${v.ata&&msgCfg().ata.sms!==false?'\n카톡을 못 받는 분이면 같은 문구가 문자로 대신 갑니다(그때는 문자 값).':''}${q0&&q0.msgOff?'\n\n⚠️ 문자를 받지 않는 환자로 표시되어 있습니다.':''}${msgNight()?'\n\n⚠️ 지금은 밤 9시 ~ 아침 8시입니다.':''}\n\n──────────\n${v.text}\n──────────\n\n보낸 ${v.ata?'알림톡은':'문자는'} 되돌릴 수 없습니다. 보낼까요?`,'보내기',true))return;
+    let at=null;
+    if(d.W.when==='at'){const s=msgSchParse(d.W.at);if(s.err){showMsg('예약 시각 확인',s.err);return;}at=s.d;}
+    const q0=state.patients.find(x=>x.id===pid),what=v.ata?'알림톡':'문자';
+    if(!await confirmModal(`${at?'📅':'💬'} ${what} ${at?'예약하기':'보내기'}`,`${p.name} · 받는 번호 ${fmtPhone(v.to)}\n보내는 번호 ${fmtPhone(msgCfg().from)} · ${msgTyLabel(v.type)} · 약 ${MSG_PRICE[v.type]}원(부가세 별도)${at?`\n\n📅 ${msgSchLong(at)}에 나가도록 예약합니다.${msgNightAt(at)?' ⚠️ 밤 시간입니다.':''}`:''}${v.ata&&msgCfg().ata.sms!==false?'\n카톡을 못 받는 분이면 같은 문구가 문자로 대신 갑니다(그때는 문자 값).':''}${q0&&q0.msgOff?'\n\n⚠️ 문자를 받지 않는 환자로 표시되어 있습니다.':''}${!at&&msgNight()?'\n\n⚠️ 지금은 밤 9시 ~ 아침 8시입니다.':''}\n\n──────────\n${v.text}\n──────────\n\n${at?'예약한 뒤에는 이 컴퓨터를 꺼도 솔라피가 그 시각에 보냅니다. 그 전에는 📅 예약 목록에서 취소할 수 있습니다. 예약할까요?':`보낸 ${v.ata?'알림톡은':'문자는'} 되돌릴 수 없습니다. 보낼까요?`}`,at?'예약하기':'보내기',!at))return;
     if(!state||!$('#mgSend'))return;
-    const btn=$('#mgSend');btn.disabled=true;btn.textContent='보내는 중…';
+    if(at&&at.getTime()-Date.now()<5*60000){showMsg('예약 시각 확인','확인하는 사이 예약 시각이 너무 가까워졌습니다. 시각을 다시 골라 주세요.');return;}
+    const btn=$('#mgSend'),free=()=>{if($('#mgSend')){btn.disabled=false;delete btn.dataset.busy;btn.textContent=d.W.when==='at'?'예약하기':'보내기';}};
+    btn.disabled=true;btn.dataset.busy='1';btn.textContent=at?'예약하는 중…':'보내는 중…';
     let out;
-    try{out=await solapiSend([v.ata?ataItem(v.to,v.ata,v):msgItem(v.to,v.text)]);}
-    catch(e){if($('#mgSend')){btn.disabled=false;btn.textContent='보내기';}if(state)msgErrShow(e);return;}
+    try{out=await solapiSend([v.ata?ataItem(v.to,v.ata,v):msgItem(v.to,v.text)],at?{at}:null);}
+    catch(e){free();if(state)msgErrShow(e);return;}
     if(!state)return;
     const r=out.res[0],q=state.patients.find(x=>x.id===pid);
-    if(!r||!r.ok){if($('#mgSend')){btn.disabled=false;btn.textContent='보내기';}
-      showMsg(`${v.ata?'알림톡이':'문자가'} 접수되지 않았습니다`,`${fmtPhone(v.to)}\n${(r&&r.why)||'솔라피가 받지 않았습니다'}${r&&r.code?` (코드 ${r.code})`:''}${r&&msgCodeHelp(r.code)?`\n→ ${msgCodeHelp(r.code)}`:''}\n\n문자는 나가지 않았고 기록도 남기지 않았습니다.`);return;}
-    if(q)msgAddNote(q,{to:v.to,from:digits(msgCfg().from),text:v.text,type:v.type,st:'ok',mid:r.mid,gid:out.gids[0]||'',preset:v.preset});
-    persist();close();renderAll();docboxNote(`💬 ${p.name} ${fmtPhone(v.to)} — ${v.ata?'알림톡을':'문자를'} 솔라피에 접수했습니다`,5000);
+    if(!r||!r.ok){free();
+      showMsg(`${v.ata?'알림톡이':'문자가'} 접수되지 않았습니다`,`${fmtPhone(v.to)}\n${(r&&r.why)||'솔라피가 받지 않았습니다'}${r&&r.code?` (코드 ${r.code})`:''}${r&&msgCodeHelp(r.code)?`\n→ ${msgCodeHelp(r.code)}`:''}\n\n문자는 ${at?'예약되지 않았고':'나가지 않았고'} 기록도 남기지 않았습니다.`);return;}
+    const na=at?msgAckNote(out,at):'';
+    if(q)msgAddNote(q,{to:v.to,from:digits(msgCfg().from),text:v.text,type:v.type,st:at?'res':'ok',mid:r.mid,gid:out.gids[0]||'',preset:v.preset,...(at?{sch:at.toISOString(),na:!!na,ak:msgAckRaw(out)}:{})});
+    persist();close();renderAll();
+    if(at){msgSchedBadge();docboxNote(`📅 ${p.name} ${fmtPhone(v.to)} — ${msgSchLong(at)}에 나가도록 예약했습니다`,6000);if(na)showMsg('⚠️ 예약이 걸렸는지 확인이 필요합니다',na);}
+    else docboxNote(`💬 ${p.name} ${fmtPhone(v.to)} — ${v.ata?'알림톡을':'문자를'} 솔라피에 접수했습니다`,5000);
   });
+  msgWhenBind($('#mgBack'),d.W,'mg',()=>sync());
+  if($('#mgSchedBtn'))$('#mgSchedBtn').onclick=async()=>{const keep=cur();await openMsgSched();if(state&&$('#mgBack')&&state.patients.some(x=>x.id===pid))openMsgModal(pid,keep);};
   ataDraw();sync();setTimeout(()=>{const x=$('#mgText');if(x&&!draft)x.focus();},50);
 }
 
@@ -9223,7 +9585,7 @@ function openMsgBill(){
   const ym=curYM();if(!ym||!state)return;
   const m=msgCfg(),cs=state.settings.cms||{};
   const pick=(id,fb)=>m.presets.some(t=>t.id===id)?id:(m.presets.some(t=>t.id===fb)?fb:'');
-  msgUI.bill={ym,incMask:cs.includeMask!==false,payDay:msgPayDay(ym),cashId:pick(m.billCash,'bill-cash'),cardId:pick(m.billCard,'bill-card'),ataCash:m.ata.billCash,ataCard:m.ata.billCard,sel:null,focus:null};
+  msgUI.bill={ym,incMask:cs.includeMask!==false,payDay:msgPayDay(ym),cashId:pick(m.billCash,'bill-cash'),cardId:pick(m.billCard,'bill-card'),ataCash:m.ata.billCash,ataCard:m.ata.billCard,sel:null,focus:null,W:msgWhenInit({})};
   msgBillDraw();
 }
 function msgBillDraw(){
@@ -9235,7 +9597,9 @@ function msgBillDraw(){
   const opt=sel=>`<option value="">— 고르기 —</option>${m.presets.map(t=>`<option value="${esc(t.id)}"${t.id===sel?' selected':''}>${esc(t.name)}</option>`).join('')}`;
   const aon=ataOn(),T=msgBillTpl(B),fb=m.ata.sms!==false;
   const aopt=sel=>`<option value="">— 문자로 보냄 —</option>${ataList().map(t=>`<option value="${esc(t.id)}"${t.id===sel?' selected':''}>${esc(t.name||t.id)}</option>`).join('')}`;
-  const sentTxt=s=>`${fd(new Date(s.at)).slice(5).replace('-','/')} ${s.s==='xls'?'엑셀로 보냄':'보냄'}`;
+  const sentTxt=s=>s.s==='res'?(Date.parse(s.sch)>Date.now()?`${msgSchTxt(s.sch)} 예약됨`:`예약 ${msgSchTxt(s.sch)} · 확인 전`):s.sch?`${msgSchTxt(s.sch)} 예약 발송`:`${fd(new Date(s.at)).slice(5).replace('-','/')} ${s.s==='xls'?'엑셀로 보냄':'보냄'}`;
+  const stale=msgSchedStale().filter(s=>s.bt.ym===B.ym),staleBy=new Map(stale.map(s=>[s.bt.id+'|'+s.x.p,s])),nLive=msgSchedAll().filter(g=>schLive(g)).length;
+  const staleOf=x=>x.sent&&x.sent.s==='res'?staleBy.get(x.sent.bid+'|'+x.p.id):null;
   const tr=x=>`<tr data-pid="${x.p.id}" class="${x.why?'off':''}${x.p.id===B.focus?' sel':''}">
     <td><input type="checkbox" data-pid="${x.p.id}"${B.sel.has(x.p.id)?' checked':''}${x.why?' disabled':''}></td>
     <td>${esc(x.p.mgmtCode||'—')}</td><td class="nm" title="눌러서 문구 보기">${esc(x.p.name)}</td>
@@ -9243,7 +9607,7 @@ function msgBillDraw(){
     <td class="num">${won(x.amt)}${x.mask?' <span class="hint" title="마스크 본인부담 '+won(x.mask)+'원 포함">+마스크</span>':''}</td>
     <td><span class="badge ${x.k==='card'?'card':'cash'}">${x.k==='card'?'카드':'자동이체'}</span></td>
     <td>${x.why?'':esc(msgTyLabel(x.ty))}</td>
-    <td>${x.why?`<span class="badge warn">${esc(x.why)}</span>`:''}${x.sent?`<span class="badge b20" title="이 달 안내를 이미 보냈습니다 — 또 보내려면 체크하세요">${esc(sentTxt(x.sent))}</span>`:''}</td></tr>`;
+    <td>${x.why?`<span class="badge warn">${esc(x.why)}</span>`:''}${x.sent?`<span class="badge b20" title="${x.sent.s==='res'?'이 달 안내가 예약되어 있습니다 — 또 보내려면 체크하세요(두 번 갑니다)':'이 달 안내를 이미 보냈습니다 — 또 보내려면 체크하세요'}">${esc(sentTxt(x.sent))}</span>`:''}${staleOf(x)?` <span class="badge warn" title="${esc(staleOf(x).why)} — 예약된 문자는 예약할 때의 내용으로 나갑니다. 📅 예약 목록에서 취소한 뒤 다시 예약하세요">예약한 내용과 달라짐</span>`:''}</td></tr>`;
   $('#modalHost').innerHTML=`<div class="modalBack" id="mbBack"><div class="modal mbmodal">
     <h3>💬 본인부담금 안내 문자 — ${B.ym.slice(0,4)}년 ${M}월분 <small style="font-weight:400;color:var(--muted)">자동이체 · 카드 문구 따로 · 금액은 효성CMS+ 이체 파일과 같은 셈</small></h3>
     <div class="mb-opts">
@@ -9259,7 +9623,9 @@ function msgBillDraw(){
       <span class="hint">템플릿을 고르면 카톡으로 먼저 보냅니다${fb?' — 카톡을 못 받는 분께는 같은 문구가 문자로 갑니다':''}. 검수받은 문구 그대로라 여기서는 못 고칩니다.</span></div>`:''}
     ${ready?'':`<div class="mg-note amber">아직 솔라피 키 · 발신번호가 없습니다 (⚙️ 설정 › 💬 문자 발송). 명단과 문구는 지금도 볼 수 있고, <b>[📤 발송용 엑셀]</b>로 솔라피 콘솔에서 보낼 수 있습니다.</div>`}
     ${rows.some(x=>/업체전화/.test(x.why))?'<div class="mg-note warn">문구의 <b>#{업체전화}</b> 자리를 채우지 못했습니다 — ⚙️ 설정 › 💬 문자 발송의 "문의 전화(문구용)"를 넣거나, 프리셋에서 그 칸을 지워 주세요.</div>':''}
-    ${msgNight()?'<div class="mg-note amber">지금은 밤 9시 ~ 아침 8시입니다. 받는 분들께 실례가 될 수 있으니 낮에 보내세요.</div>':''}
+    <div class="mb-opts mb-when"><b>🕘 보내는 때</b>${msgWhenHtml(B.W,'mb')}<span style="flex:1"></span><button type="button" class="btn sm" id="mbSched" title="걸어 둔 예약을 보고 취소합니다 · 지난 예약의 결과">📅 예약 목록${nLive?` (${nLive})`:''}</button></div>
+    ${stale.length?`<div class="mg-note warn">⚠️ 예약한 뒤 달라진 사람 ${stale.length}명: ${stale.slice(0,6).map(s=>`${esc(s.name)}(${esc(s.why)})`).join(' · ')}${stale.length>6?' …':''} — 예약된 문자는 <b>예약할 때의 내용</b>으로 나갑니다. [📅 예약 목록]에서 취소한 뒤 다시 예약하세요.</div>`:''}
+    ${B.W.when==='now'&&msgNight()?'<div class="mg-note amber">지금은 밤 9시 ~ 아침 8시입니다. 받는 분들께 실례가 될 수 있습니다 — <b>보내는 때</b>에서 <b>예약</b>을 고르면 아침에 나가게 할 수 있습니다.</div>':''}
     <div class="mb-body">
       <div class="tblwrap mb-tbl"><table class="grid"><thead><tr><th><input type="checkbox" id="mbAll" title="보낼 수 있는 사람 모두 고르기 / 풀기"></th><th>차트</th><th>이름</th><th>받는 번호</th><th class="num">본인부담금</th><th>결제</th><th>종류</th><th>상태</th></tr></thead>
         <tbody>${rows.map(tr).join('')||`<tr><td colspan="8" class="hint" style="padding:22px;text-align:center">${M}월 청구 대상 환자가 없습니다. 위쪽 청구 월을 확인하세요.</td></tr>`}</tbody></table></div>
@@ -9268,13 +9634,13 @@ function msgBillDraw(){
     <div class="mb-sum" id="mbSum"></div>
     <div class="actions"><button class="btn" id="mbXls" title="고른 사람의 번호 · 완성된 문구가 든 엑셀 — 솔라피 콘솔의 엑셀 업로드로 보냅니다(허용 IP · API Key 없이도 됨)">📤 발송용 엑셀 <span style="font-weight:400">(API 없이)</span></button>
       <span style="flex:1"></span><button class="btn" id="mCancel">닫기</button>
-      <button class="btn" id="mbTest"${ready?'':' disabled'} title="맨 위에 고른 사람의 문구를 설정의 '내 번호'로 먼저 보내 봅니다">나에게 먼저 보내기</button>
+      <button class="btn" id="mbTest"${ready?'':' disabled'} title="맨 위에 고른 사람의 문구를 내 번호로 먼저 보내 봅니다 — 받을 번호는 그 자리에서 바꿀 수 있습니다(지금 바로 1건)">나에게 먼저 보내기</button>
       <button class="btn primary" id="mbSend"${ready?'':' disabled'}></button></div>
   </div></div>`;
   const sum=()=>{
     const pk=rows.filter(x=>!x.why&&B.sel.has(x.p.id)),c=msgBillCost(pk),ex=rows.filter(x=>x.why),again=pk.filter(x=>x.sent).length,bal=m.chk&&m.chk.ok&&!m.chk.nobal?m.chk.bal+m.chk.point:null;
     $('#mbSum').innerHTML=`보낼 사람 <b>${pk.length}명</b>${pk.length?` · ${msgCostTxt(c.n)} · 예상 <b>약 ${won(c.cost)}원</b> <span class="hint">(부가세 별도${c.n.ATA&&fb?' · 카톡을 못 받아 문자로 가면 문자 값':''})</span>`:''}${ex.length?` · 못 보내는 사람 ${ex.length}명 <span class="hint">(표의 빨간 이유)</span>`:''}${again?` · <span style="color:var(--red)">이미 보낸 사람 ${again}명이 들어 있음</span>`:''}${bal!=null&&c.cost*1.1>bal?` · <span style="color:var(--red)">솔라피 잔액 ${won(bal)}원 — 모자랄 수 있음</span>`:''}`;
-    const sb=$('#mbSend');sb.textContent=`보내기 (${pk.length}명)`;sb.disabled=!ready||!pk.length;$('#mbTest').disabled=!ready||!pk.length;
+    const sb=$('#mbSend');sb.textContent=B.W.when==='at'?`예약하기 (${pk.length}명)`:`보내기 (${pk.length}명)`;$('#mbWhenNote').innerHTML=msgWhenNote(B.W).html;sb.disabled=!ready||!pk.length;$('#mbTest').disabled=!ready||!pk.length;
     const all=$('#mbAll');all.checked=okRows.length>0&&okRows.every(x=>B.sel.has(x.p.id));
   };
   const pv=()=>{const x=rows.find(y=>y.p.id===B.focus);$('#mbPvName').textContent=x?`${x.p.name} (${x.k==='card'?'카드':'자동이체'}${x.why?'':' · '+(x.ty==='ATA'?'알림톡 '+[...x.text].length+'자':x.ty+' '+msgBytes(x.text)+'바이트')})`:'';$('#mbPv').value=x?x.text:'';
@@ -9296,17 +9662,20 @@ function msgBillDraw(){
   $('#mbXls').onclick=msgBillXls;
   $('#mbTest').onclick=msgBillTest;
   $('#mbSend').onclick=msgBillSend;
+  $('#mbSched').onclick=openMsgSched;
+  msgWhenBind(back,B.W,'mb',redraw=>{if(redraw)msgBillDraw();else sum();});
 }
 function msgBillTest(){return msgOnce('bill',msgBillTest0);}
 async function msgBillTest0(){
   const B=msgUI.bill;if(!B||!state)return;
-  const m=msgCfg(),x=msgBillPick(B).pick[0],to=msgMobile(m.testTo);
+  const m=msgCfg(),x=msgBillPick(B).pick[0];
   if(!x)return;
-  if(!to){showMsg('내 번호가 없습니다','⚙️ 설정 › 💬 문자 발송의 "내 번호(시험 발송)"에 휴대폰 번호를 넣어 주세요.');return;}
-  if(!await confirmModal('나에게 먼저 보내기',`${x.p.name}님에게 갈 문구를 내 번호 ${fmtPhone(to)} 로 1건 보냅니다.\n${msgTyLabel(x.ty)} · 약 ${MSG_PRICE[x.ty]}원(부가세 별도)${x.ata?`\n내 번호에 카카오톡이 있어야 카톡으로 옵니다${m.ata.sms!==false?' — 없으면 문자로 옵니다':''}.`:''}\n\n──────────\n${x.text}\n──────────`,'내 번호로 보내기'))return;
-  if(!state)return;
+  const a=await msgAskTo('나에게 먼저 보내기',`<b>${esc(x.p.name)}</b>님에게 갈 문구를 아래 번호로 <b>지금 1건</b> 보냅니다. ${esc(msgTyLabel(x.ty))} · 약 ${MSG_PRICE[x.ty]}원(부가세 별도)${x.ata?`<br>받을 번호에 카카오톡이 있어야 카톡으로 옵니다${m.ata.sms!==false?' — 없으면 문자로 옵니다':''}.`:''}<div class="mt-pv">${esc(x.text)}</div><span class="hint">환자에게는 가지 않고, 환자 차트 기록에도 남기지 않습니다.</span>`);
+  if(!a||!state)return;
+  const to=a.to;
+  if(a.keep&&m.testTo!==to){m.testTo=to;persist();}
   try{const out=await solapiSend([msgBillItem(x,to)]),r=out.res[0];if(!state)return;
-    if(r&&r.ok)showMsg('내 번호로 보냈습니다',`${fmtPhone(to)} 로 솔라피에 접수했습니다. 휴대폰에서 문구 · 보낸 ${x.ata?'채널을':'번호를'} 확인한 뒤 [보내기]를 누르세요.\n(환자 차트 기록에는 남기지 않습니다)`);
+    if(r&&r.ok)showMsg('보냈습니다',`${fmtPhone(to)} 로 솔라피에 접수했습니다. 휴대폰에서 문구 · 보낸 ${x.ata?'채널을':'번호를'} 확인한 뒤 [${B.W&&B.W.when==='at'?'예약하기':'보내기'}]를 누르세요.\n(환자 차트 기록에는 남기지 않습니다)`);
     else showMsg('접수되지 않았습니다',`${(r&&r.why)||'솔라피가 받지 않았습니다'}${r&&r.code?` (코드 ${r.code})`:''}${r&&msgCodeHelp(r.code)?`\n→ ${msgCodeHelp(r.code)}`:''}`);
   }catch(e){if(state)msgErrShow(e);}
 }
@@ -9316,20 +9685,27 @@ async function msgBillSend0(){
   if(!msgReady()){msgErrShow(msgErr('nokey'));return;}
   const m=msgCfg(),pk=msgBillPick(B).pick,M=Number(B.ym.slice(5));
   if(!pk.length){showMsg('안내','보낼 사람이 없습니다. 표에서 보낼 사람을 고르세요.');return;}
-  const c=msgBillCost(pk),again=pk.filter(x=>x.sent);
-  if(!await confirmModal(c.n.ATA?'💬 알림톡 보내기':'💬 문자 보내기',`${B.ym.slice(0,4)}년 ${M}월분 본인부담금 안내를 ${pk.length}명에게 보냅니다.\n\n${msgCostTxt(c.n)} · 예상 약 ${won(c.cost)}원(부가세 별도)\n보내는 번호 ${fmtPhone(m.from)}${c.n.ATA?`\n알림톡은 카톡으로 먼저 가고, 카톡을 못 받는 분께는 ${m.ata.sms!==false?'같은 문구가 문자로 대신 갑니다(그때는 문자 값).':'가지 않습니다(문자로 대신 보내기가 꺼져 있음).'}`:''}${again.length?`\n\n⚠️ 이 달 안내를 이미 받은 사람 ${again.length}명이 들어 있습니다: ${again.slice(0,8).map(x=>x.p.name).join(', ')}${again.length>8?' …':''}`:''}${msgNight()?'\n\n⚠️ 지금은 밤 9시 ~ 아침 8시입니다.':''}\n\n보낸 ${c.n.ATA?'알림톡 · 문자는':'문자는'} 되돌릴 수 없습니다. 보낼까요?`,`${pk.length}명에게 보내기`,true))return;
+  let at=null;
+  if(B.W.when==='at'){const s=msgSchParse(B.W.at);if(s.err){showMsg('예약 시각 확인',s.err);return;}at=s.d;}
+  const c=msgBillCost(pk),again=pk.filter(x=>x.sent),what=c.n.ATA?'알림톡':'문자';
+  if(!await confirmModal(`${at?'📅':'💬'} ${what} ${at?'예약하기':'보내기'}`,`${B.ym.slice(0,4)}년 ${M}월분 본인부담금 안내를 ${pk.length}명에게 ${at?`예약합니다.\n📅 ${msgSchLong(at)}에 나갑니다.${msgNightAt(at)?' ⚠️ 밤 시간입니다.':''}`:'보냅니다.'}\n\n${msgCostTxt(c.n)} · 예상 약 ${won(c.cost)}원(부가세 별도)\n보내는 번호 ${fmtPhone(m.from)}${c.n.ATA?`\n알림톡은 카톡으로 먼저 가고, 카톡을 못 받는 분께는 ${m.ata.sms!==false?'같은 문구가 문자로 대신 갑니다(그때는 문자 값).':'가지 않습니다(문자로 대신 보내기가 꺼져 있음).'}`:''}${again.length?`\n\n⚠️ 이 달 안내를 이미 받았거나 예약된 사람 ${again.length}명이 들어 있습니다: ${again.slice(0,8).map(x=>x.p.name).join(', ')}${again.length>8?' …':''}`:''}${!at&&msgNight()?'\n\n⚠️ 지금은 밤 9시 ~ 아침 8시입니다.':''}\n\n${at?'문구와 금액은 지금 값으로 정해집니다. 예약한 뒤에는 이 컴퓨터를 꺼도 솔라피가 그 시각에 보내고, 그 전에는 📅 예약 목록에서 취소할 수 있습니다. 예약할까요?':`보낸 ${c.n.ATA?'알림톡 · 문자는':'문자는'} 되돌릴 수 없습니다. 보낼까요?`}`,at?`${pk.length}명 예약하기`:`${pk.length}명에게 보내기`,!at))return;
   if(!state||msgUI.bill!==B||!$('#mbSend'))return;
-  $('#mbSend').disabled=true;$('#mbSend').textContent='보내는 중…';$('#mbTest').disabled=true;$('#mbXls').disabled=true;
+  if(at&&at.getTime()-Date.now()<5*60000){showMsg('예약 시각 확인','확인하는 사이 예약 시각이 너무 가까워졌습니다. 시각을 다시 골라 주세요.');return;}
+  $('#mbSend').disabled=true;$('#mbSend').textContent=at?'예약하는 중…':'보내는 중…';$('#mbTest').disabled=true;$('#mbXls').disabled=true;
   let out;
-  try{out=await solapiSend(pk.map(x=>msgBillItem(x)));}
+  try{out=await solapiSend(pk.map(x=>msgBillItem(x)),at?{at}:null);}
   catch(e){if(state&&msgUI.bill===B){msgBillDraw();msgErrShow(e);}return;}
   if(!state)return;
-  msgBatchAdd(B,pk,out.res,'api',out.gids);persist();
+  const na=at?msgAckNote(out,at):'';
+  msgBatchAdd(B,pk,out.res,'api',out.gids,at,!!na,at?msgAckRaw(out):'');persist();
   const okN=out.res.filter(r=>r&&r.ok).length,bad=pk.map((x,i)=>({x,r:out.res[i]})).filter(y=>y.r&&!y.r.ok),skip=out.res.filter(r=>!r).length;
   B.sel=new Set([...bad.map(y=>y.x.p.id),...pk.filter((x,i)=>!out.res[i]).map(x=>x.p.id)]);   /* 못 보낸 사람만 고른 채로 */
   if(msgUI.bill===B&&$('#mbBack'))msgBillDraw();
+  msgSchedBadge();
   msgCheck(true,okN>0).catch(()=>{});
-  await showMsg(c.n.ATA?'💬 알림톡 접수 결과':'💬 문자 접수 결과',`솔라피 접수 ${okN}명${bad.length?` · 실패 ${bad.length}명`:''}${skip?` · 보내지 못함 ${skip}명`:''}\n\n${okN?`접수된 것은 환자 차트 왼쪽 기록(문자)에 남았습니다.\n실제로 휴대폰에 닿았는지${c.n.ATA?'(카톡으로 갔는지, 문자로 대신 갔는지)':''}는 솔라피 콘솔 › 메시지 발송 내역에서 볼 수 있습니다.\n`:''}${bad.length?`\n— 실패 —\n${bad.map(y=>`· ${y.x.p.name} ${fmtPhone(y.x.to)} — ${y.r.why||'접수 실패'}${y.r.code?` (코드 ${y.r.code})`:''}${msgCodeHelp(y.r.code)?` → ${msgCodeHelp(y.r.code)}`:''}`).join('\n')}\n`:''}${skip?'\n보내지 못한 사람은 표에 고른 채로 남겨 두었습니다. 원인을 고친 뒤 다시 [보내기]를 누르세요.':''}`);
+  const badTxt=`${bad.length?`\n— 실패 —\n${bad.map(y=>`· ${y.x.p.name} ${fmtPhone(y.x.to)} — ${y.r.why||'접수 실패'}${y.r.code?` (코드 ${y.r.code})`:''}${msgCodeHelp(y.r.code)?` → ${msgCodeHelp(y.r.code)}`:''}`).join('\n')}\n`:''}${skip?`\n${at?'예약하지':'보내지'} 못한 사람은 표에 고른 채로 남겨 두었습니다. 원인을 고친 뒤 다시 [${at?'예약하기':'보내기'}]를 누르세요.`:''}`;
+  if(at)await showMsg('📅 예약 접수 결과',`예약 접수 ${okN}명${bad.length?` · 실패 ${bad.length}명`:''}${skip?` · 예약하지 못함 ${skip}명`:''}\n\n${okN?`${msgSchLong(at)}에 나갑니다 — 이 컴퓨터를 꺼도 솔라피가 보냅니다.\n그 전에 취소하려면 [📅 예약 목록]을 누르세요(한꺼번에 건 예약은 통째로 취소됩니다).\n문구와 금액은 지금 값으로 정해졌습니다. 예약 시각 전에 청구 · 연락처를 고치면 숨길이가 달라진 사람을 알려 줍니다.\n`:''}${na&&okN?`\n⚠️ ${na}\n`:''}${badTxt}`);
+  else await showMsg(c.n.ATA?'💬 알림톡 접수 결과':'💬 문자 접수 결과',`솔라피 접수 ${okN}명${bad.length?` · 실패 ${bad.length}명`:''}${skip?` · 보내지 못함 ${skip}명`:''}\n\n${okN?`접수된 것은 환자 차트 왼쪽 기록(문자)에 남았습니다.\n실제로 휴대폰에 닿았는지${c.n.ATA?'(카톡으로 갔는지, 문자로 대신 갔는지)':''}는 솔라피 콘솔 › 메시지 발송 내역에서 볼 수 있습니다.\n`:''}${badTxt}`);
   if(out.err&&state)msgErrShow(out.err);
 }
 /* 발송용 엑셀 — 솔라피 콘솔의 엑셀 업로드용(첫 줄 = 칸 이름, 내용에 #{칸 이름}을 쓰면 줄마다 바뀜). 자동이체 · 카드는 문구가 달라 파일을 따로 */
@@ -9492,11 +9868,12 @@ function renderMsgBox(){
     <div class="setrow"><label>API Key</label><input id="mgKey" value="${esc(m.apiKey)}" placeholder="솔라피 콘솔 › API Key 관리" autocomplete="off" spellcheck="false"></div>
     <div class="setrow"><label>API Secret</label><input id="mgSecret" type="password" value="" placeholder="${m.apiSecret?'저장됨 ●●●●●● — 바꿀 때만 새로 넣기':'발급할 때 한 번만 보입니다 — 바로 붙여 넣기'}" autocomplete="new-password" spellcheck="false">${m.apiSecret?'<button class="btn sm" id="mgSecretDel" title="저장된 API Secret 지우기">지우기</button>':''}</div>
     <div class="setrow"><label>발신번호</label><input id="mgFrom" value="${esc(fmtPhone(m.from)||m.from)}" placeholder="솔라피에 등록한 번호" inputmode="tel" autocomplete="off"></div>
-    <div class="setrow"><label>내 번호(시험 발송)</label><input id="mgTestTo" value="${esc(fmtPhone(m.testTo)||m.testTo)}" placeholder="010-" inputmode="tel" autocomplete="off"></div>
+    <div class="setrow"><label title="[나에게 시험 발송] · [나에게 먼저 보내기]에 먼저 나오는 번호 — 보낼 때 그 자리에서 다른 번호로 바꿀 수 있습니다">내 번호(시험 발송)</label><input id="mgTestTo" value="${esc(fmtPhone(m.testTo)||m.testTo)}" placeholder="010-" inputmode="tel" autocomplete="off"></div>
     <div class="setrow"><label title="문구의 #{업체명} 자리에 들어갑니다 — 비우면 공급자 정보의 상호">업체 이름(문구용)</label><input id="mgBiz" value="${esc(m.bizName)}" placeholder="${esc(sp.name||'')}" autocomplete="off"></div>
     <div class="setrow"><label title="문구의 #{업체전화} 자리에 들어갑니다">문의 전화(문구용)</label><input id="mgTel" value="${esc(m.bizTel)}" placeholder="055-000-0000" autocomplete="off"></div>
     <div class="toolbar" style="margin-top:4px"><button class="btn primary sm" id="mgCheck" title="솔라피 잔액을 물어봅니다 — 키 · 이 컴퓨터 시계 · 허용 IP 를 한 번에 확인. 문자는 나가지 않습니다">🔌 연결 확인</button>
-      <button class="btn sm" id="mgTestSend" title="'내 번호'로 짧은 시험 문자 1건(SMS, 약 ${MSG_PRICE.SMS}원)">📨 나에게 시험 발송</button>
+      <button class="btn sm" id="mgTestSend" title="짧은 시험 문자 1건(SMS, 약 ${MSG_PRICE.SMS}원) — 받을 번호는 그 자리에서 바꿀 수 있고, 예약으로도 보내 볼 수 있습니다">📨 나에게 시험 발송</button>
+      <button class="btn sm" id="mgSchedOpen" title="걸어 둔 예약을 보고 취소합니다 · 지난 예약의 결과">📅 예약 목록${(n=>n?` (${n})`:'')(msgSchedAll().filter(g=>schLive(g)).length)}</button>
       <button class="btn sm" id="mgPresetOpen">⚙️ 프리셋 관리 <span style="font-weight:400">(${m.presets.length})</span></button></div>
     <div class="mg-st" id="mgStatus">${st}${ipn}</div>
     <label style="display:flex;gap:7px;align-items:flex-start;font-size:.82rem;margin-top:6px;line-height:1.6"><input type="checkbox" id="mgKeep"${m.keepAlive!==false?' checked':''} style="margin-top:4px"><span>키가 꺼지지 않게 가끔 연결 확인 <span class="hint">— 숨길이를 열 때 한 주에 한 번 연결만 확인합니다 · 문자는 나가지 않습니다(솔라피는 30일 안 쓴 키를 끕니다)</span></span></label>
@@ -9519,16 +9896,28 @@ function renderMsgBox(){
     try{const r=await msgCheck(false);if(!state)return;renderMsgBox();if(r)docboxNote(r.nobal?'✅ 솔라피 연결됨 — 문자를 보낼 수 있습니다 (잔액은 이 키로 읽지 못함)':`✅ 솔라피 연결됨 — 잔액 ${won(r.bal)}원`,r.nobal?6000:4000);}
     catch(e){if(!state)return;renderMsgBox();msgErrShow(e);}
   });
+  $('#mgSchedOpen').onclick=async()=>{await openMsgSched();if(state)renderMsgBox();};
   $('#mgTestSend').onclick=()=>msgOnce('set',async()=>{
-    const to=msgMobile(m.testTo);
     if(!msgReady()){msgErrShow(msgErr('nokey'));return;}
-    if(!to){showMsg('내 번호 확인','"내 번호(시험 발송)"에 휴대폰 번호를 넣어 주세요.');return;}
-    const text=`[${m.bizName||sp.name||'숨길이'}] 숨길이 문자 시험 발송입니다. (${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})})`;
-    if(!await confirmModal('📨 나에게 시험 발송',`내 번호 ${fmtPhone(to)} 로 시험 문자 1건을 보냅니다.\n보내는 번호 ${fmtPhone(m.from)} · ${msgTypeOf(text)} · 약 ${MSG_PRICE[msgTypeOf(text)]}원(부가세 별도)\n\n${text}`,'보내기'))return;
-    if(!state)return;
-    const b=$('#mgTestSend');if(b){b.disabled=true;b.textContent='보내는 중…';}
-    try{const out=await solapiSend([msgItem(to,text)]),r=out.res[0];if(!state)return;
-      if(r&&r.ok){msgCheck(true,true).then(()=>{if(state)renderMsgBox();}).catch(()=>{});showMsg('시험 문자를 보냈습니다',`${fmtPhone(to)} 로 솔라피에 접수했습니다. 휴대폰에 문자가 왔는지, 보낸 번호가 ${fmtPhone(m.from)} 로 보이는지 확인하세요.\n\n문자가 왔으면 이 컴퓨터(이 인터넷)에서 발송이 됩니다.`);}
+    const text=`[${m.bizName||sp.name||'숨길이'}] 숨길이 문자 시험 발송입니다. (${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})})`,ty=msgTypeOf(text);
+    const a=await msgAskTo('📨 나에게 시험 발송',`아래 번호로 시험 문자 <b>1건</b>을 보냅니다. 보내는 번호 ${esc(fmtPhone(m.from))} · ${ty} · 약 ${MSG_PRICE[ty]}원(부가세 별도)<div class="mt-pv">${esc(text)}</div><span class="hint"><b>예약</b>을 고르면 그 시각에 오는지, 📅 예약 목록에서 취소가 되는지를 내 번호로 먼저 확인할 수 있습니다(괄호 안은 이 단추를 누른 시각).</span>`,{when:true});
+    if(!a||!state)return;
+    const to=a.to,at=a.at;
+    if(a.keep&&m.testTo!==to){m.testTo=to;persist();}
+    const b=$('#mgTestSend');if(b){b.disabled=true;b.textContent=at?'예약하는 중…':'보내는 중…';}
+    try{const out=await solapiSend([msgItem(to,text)],at?{at}:null),r=out.res[0];if(!state)return;
+      if(r&&r.ok){
+        msgCheck(true,true).then(()=>{if(state)renderMsgBox();}).catch(()=>{});
+        if(at){
+          const na=msgAckNote(out,at);
+          if(!Array.isArray(m.schTests))m.schTests=[];
+          m.schTests.push({id:rid('t'),at:new Date().toISOString(),by:whoNow(),sch:at.toISOString(),to,gid:out.gids[0]||'',mid:r.mid||'',st:'res',...(na?{na:1}:{}),ak:msgAckRaw(out)});
+          if(m.schTests.length>20)m.schTests.splice(0,m.schTests.length-20);
+          persist();
+          showMsg('시험 문자를 예약했습니다',`${fmtPhone(to)} 로 ${msgSchLong(at)}에 나가도록 솔라피에 예약했습니다.\n\n· 그 시각에 문자가 오는지 확인하세요(이 컴퓨터를 꺼도 옵니다).\n· 취소가 되는지 보려면 [📅 예약 목록]에서 [예약 취소]를 눌러 보세요 — 취소하면 문자가 오지 않아야 합니다.${na?`\n\n⚠️ ${na}`:''}`);
+        }
+        else showMsg('시험 문자를 보냈습니다',`${fmtPhone(to)} 로 솔라피에 접수했습니다. 휴대폰에 문자가 왔는지, 보낸 번호가 ${fmtPhone(m.from)} 로 보이는지 확인하세요.\n\n문자가 왔으면 이 컴퓨터(이 인터넷)에서 발송이 됩니다.`);
+      }
       else showMsg('접수되지 않았습니다',`${(r&&r.why)||'솔라피가 받지 않았습니다'}${r&&r.code?` (코드 ${r.code})`:''}${r&&msgCodeHelp(r.code)?`\n→ ${msgCodeHelp(r.code)}`:''}`);
     }catch(e){if(state)msgErrShow(e);}
     if(state)renderMsgBox();
@@ -9896,6 +10285,37 @@ window.__selftest=function(){
           &&sm2.text==='가'&&!sm2.kakaoOptions&&sm3.kakaoOptions.disableSms===true&&!sm3.subject
           &&cst.n.ATA===1&&cst.cost===MSG_PRICE.ATA+MSG_PRICE[A2.ty]&&msgCostTxt(cst.n).startsWith('알림톡 1건')
           &&bt2&&bt2.ata.cash==='T1'&&bt2.ata.pf==='PF1'&&!bt2.ata.card&&msgBatchText(bt2,bt2.r[0])===A1.text)ok15++;else console.warn('FAIL15-9',t1,noMap,A1,A2,sm,sm3,cst,bt2);}
+      /* 📅 예약 발송(2026-12-03): 시각 글 · 권하는 시각 · 시각 검사 · 발송 본문의 scheduledDate / 예약 묶음 기록(res) · 이미 예약한 사람 / 예약 뒤 달라진 사람 / 솔라피 상태 → 기록 · 취소 표시 · 한 사람 예약 */
+      {const D=(y,mo,d,h,mi)=>new Date(y,mo-1,d,h,mi||0,0,0),iso=msgIsoLocal(D(2026,12,4,9,0)),nowT=D(2026,12,3,22,0);
+        if(/^2026-12-04T09:00:00[+-]\d\d:\d\d$/.test(iso)&&Date.parse(iso)===D(2026,12,4,9,0).getTime()&&msgDtVal(D(2026,1,5,7,3))==='2026-01-05T07:03'
+          &&msgSchDefault(nowT).getTime()===D(2026,12,4,9,0).getTime()&&msgSchDefault(D(2026,12,4,7,0)).getTime()===D(2026,12,4,9,0).getTime()&&msgSchDefault(D(2026,12,4,8,55)).getTime()===D(2026,12,5,9,0).getTime()
+          &&msgSchParse('',nowT).err&&msgSchParse('2026-12-03T22:05',nowT).err&&msgSchParse('2027-01-03T09:00',nowT).err&&msgSchParse('2026-12-04T09:00',nowT).d.getTime()===D(2026,12,4,9,0).getTime()
+          &&msgNightAt(D(2026,12,4,21,0))&&msgNightAt(D(2026,12,4,7,59))&&!msgNightAt(D(2026,12,4,8,0))&&msgSchTxt(D(2026,12,4,9,5).toISOString())==='12/4 09:05'
+          &&solapiBody([1],iso).scheduledDate===iso&&!('scheduledDate' in solapiBody([1],''))&&solapiBody([1],iso).showMessageList===true&&msgWhenInit({},'now').when==='now'&&!msgSchParse(msgWhenInit({}).at).err)ok15++;else console.warn('FAIL15-10',iso);
+        const ym3='2026-11',B3={ym:ym3,incMask:true,payDay:msgPayDay(ym3),cashId:'bill-cash',cardId:'bill-card',sel:null},at3=new Date(Date.now()+3*3600e3);
+        const r3=msgBillRows(B3),P1=r3.find(x=>x.p.id==='M1'),P2=r3.find(x=>x.p.id==='M2');
+        const bt3=msgBatchAdd(B3,[P1,P2],[{ok:true,code:'2000',why:'',mid:'S1'},{ok:false,code:'1062',why:'미등록 발신번호',mid:''}],'api',['GS'],at3);
+        const s3=msgBillSent(ym3).get('M1'),g3=msgSchedAll().find(g=>g.key==='b:'+bt3.id),a3=chartAutoItems(state.patients[0]).filter(x=>x.f==='msg'&&x.msgb===bt3.id+'|M1');
+        if(bt3.sch===at3.toISOString()&&bt3.im===1&&bt3.r[0].s==='res'&&bt3.r[1].s==='fail'&&s3&&s3.s==='res'&&s3.sch===bt3.sch&&s3.bid===bt3.id&&!msgBillSent(ym3).has('M2')
+          &&g3&&g3.kind==='bill'&&g3.gids.join()==='GS'&&g3.rows.length===2&&schLive(g3)&&schOpen(g3.rows[0])&&!schOpen(g3.rows[1])
+          &&msgSchLabel('res',bt3.r[0],bt3.sch).startsWith('예약됨 ')&&a3.length===1&&/예약됨/.test(a3[0].txt)&&msgBillRows(B3).find(x=>x.p.id==='M1').sent.s==='res')ok15++;else console.warn('FAIL15-11',bt3,s3,g3,a3);
+        const st0=msgSchedStale().length,ph=state.patients[0].phone;
+        state.patients[0].phone='01077776666';const st1=msgSchedStale();state.patients[0].phone=ph;
+        state.months[ym3]={M1:{exclude:true}};const st2=msgSchedStale();delete state.months[ym3];
+        state.patients[0].payMethod='card';const st3=msgSchedStale();state.patients[0].payMethod='cash';
+        if(st0===0&&st1.length===1&&/연락처/.test(st1[0].why)&&st1[0].name==='홍길동'&&st2.length===1&&/청구가 없어/.test(st2[0].why)&&st3.length===1&&/카드/.test(st3[0].why)&&msgSchedStale().length===0)ok15++;else console.warn('FAIL15-12',st0,st1,st2,st3);
+        const v1=msgStOf({statusCode:'4000',status:'COMPLETE'}),v2=msgStOf({statusCode:'1070',status:'COMPLETE'}),v3=msgStOf({statusCode:'2000',status:'PENDING'}),v4=msgStOf({statusCode:'3104',status:'COMPLETE',reason:'카카오톡 미사용자'}),
+          v5=msgStOf({statusCode:'3104',status:'COMPLETE',replacements:[{statusCode:'4000'}]}),v6=msgStOf({statusCode:'3000',status:'SENDING'});
+        const S13=msgSchedApply(g3,{S1:{messageId:'S1',statusCode:'4000',status:'COMPLETE'}},Date.parse(bt3.sch)+120000,false),lab13=msgSchLabel(bt3.r[0].s,bt3.r[0],bt3.sch),s13=msgBillSent(ym3).get('M1');
+        const B4={...B3,ym:'2026-12',payDay:msgPayDay('2026-12')},bt4=msgBatchAdd(B4,[msgBillRows(B4).find(x=>x.p.id==='M1')],[{ok:true,code:'2000',why:'',mid:'S9'}],'api',['GC'],at3);
+        const g4=msgSchedAll().find(g=>g.key==='b:'+bt4.id),nC=msgSchedMark(g4,'cxl','시험');
+        msgAddNote(state.patients[0],{to:'01012345678',text:'예약 시험',type:'SMS',st:'res',gid:'GN',sch:at3.toISOString()});
+        const n5=state.notes[state.notes.length-1],g5=msgSchedAll().find(g=>g.key==='n:'+n5.id),l5=msgNoteLine(n5.msg);
+        const S5=msgSchedApply(g5,{X1:{messageId:'X1',statusCode:'2230',status:'COMPLETE',reason:'잔액 부족',customFields:{i:'0'}}},Date.parse(n5.msg.sch)+120000,false);
+        if(v1.st==='ok'&&v1.dl===1&&v2.st==='cxl'&&v3.st==='ok'&&v3.pd===1&&v4.st==='fail'&&v4.w==='카카오톡 미사용자'&&v4.c==='3104'&&v5.st==='ok'&&v5.rp===1&&v5.dl===1&&v6.pd===1
+          &&S13.changed===1&&S13.dl===1&&bt3.r[0].s==='ok'&&bt3.r[0].dl===1&&bt3.r[1].s==='fail'&&/^예약 발송 .*수신 확인$/.test(lab13)&&s13&&s13.s==='ok'&&s13.sch===bt3.sch
+          &&nC===1&&bt4.r[0].s==='cxl'&&bt4.cx&&bt4.cx.by==='시험'&&!msgBillSent('2026-12').has('M1')&&msgSchLabel('cxl',bt4.r[0],bt4.sch).startsWith('예약 취소')
+          &&g5&&g5.kind==='one'&&/예약됨/.test(l5)&&S5.fails.length===1&&n5.msg.st==='fail'&&n5.msg.c==='2230'&&n5.msg.w==='잔액 부족'&&/예약 발송 실패.*잔액 부족/.test(msgNoteLine(n5.msg))&&msgCodeHelp('2230').includes('잔액'))ok15++;else console.warn('FAIL15-13',v1,v2,v3,v4,v5,S13,lab13,bt4,n5,S5);}
     }catch(e){console.warn('FAIL15-x',e);}
     finally{state=saved;}
   }
@@ -10280,7 +10700,7 @@ window.__selftest=function(){
     if(V(8,'개인부담율')===1&&V(8,'통과여부')==='N'&&V(8,'품목규격')===''&&cv2.warn.length===1&&/Z00001/.test(cv2.warn[0])&&cv2.unknown.join()==='처음보는말'&&cv2.aoa[2][cv2.h.indexOf('처방유형')]==='')ok20++;else console.warn('FAIL20-5',cv.aoa[8],cv2.warn,cv2.unknown);
   }
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 문자 ${ok15}/9`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };
