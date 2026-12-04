@@ -872,6 +872,9 @@
         <select id="set_r_enabled"><option value="1">적용 (미달 월 전액 본인부담)</option><option value="0">적용 안 함</option></select></div>
       <div class="setrow"><label>최소 평균(분)</label><input type="number" id="set_r_min"> <span class="hint">기본 120분(2시간)</span></div>
       <div class="setrow"><label>적용 제외 나이</label><input type="number" id="set_r_age"> <span class="hint">세 이하 제외 (기본 12)</span></div>
+      <div class="setrow"><label>사용시간 확인 창</label>
+        <select id="set_avg_guard"><option value="1">켬 (파일 · 문자를 만들기 전에 물음)</option><option value="0">끔</option></select></div>
+      <div class="hint" style="line-height:1.7;margin-bottom:6px">순응후 평균 사용시간이 <b>비어 있거나 0시간</b>인 환자가 있으면, 현금영수증 · 세금계산서 · CMS 파일과 본인부담금 문자를 만들기 전에 한 번 묻습니다. 그 자리에서 시간을 넣을 수 있고, 그대로 계속할 수도 있습니다.</div>
       <div class="hint" style="line-height:1.7">순응통과 후 · <b>월초~월말 전체 임대</b>인 달에만 판정합니다.
         하루 평균 사용시간이 기준 미만이면 그 달 요양비가 지급되지 않아 <b>전액 본인부담(공단 0원)</b>으로 계산됩니다.
         급여대상자 자격 자체는 유지됩니다.</div>
@@ -970,14 +973,14 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.03.2';
+const APP_VERSION='2026.12.04.2';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
    다음에 정식에서 숨길 기능이 생기면 여기에 이름을 적는다 — 자료(스위치 값 · 기록)는 건드리지 않고 화면에서만 가린다.
-   📤 공단 청구 자동입력 파일(claimx)은 2026-11-24 에 시험판에만 열었다 — 실제 공단 화면에서 자동입력을 돌려 본 뒤, 사용자가 말하면 정식에 연다. */
+   📤 공단 청구 자동입력 파일(claimx)은 2026-11-24 에 시험판에만 열었다가 2026-12-04 에 정식에도 열었다(사용자 "정식판에도 넣어줘" · v2026.12.04.2) — 스위치는 기본 꺼짐이라 켜지 않은 업체는 그대로. 지금은 목록이 다시 비어 있다. */
 const LAB_PREVIEW=IS_NEXT||/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-const LAB_PREVIEW_ONLY={claimx:1};
+const LAB_PREVIEW_ONLY={};
 /* ===== 화면 크기 맞춤 (FHD · QHD · 4K) =====
    FHD(가로 1920)까지는 그대로 두고, 그보다 넓은 창에서는 화면 전체(글자 · 단추 · 표)를 비율로 키운다 — QHD 약 120% · 4K(배율 100%) 약 180%.
    가로는 2133, 세로는 1000 을 '설계 화면'으로 보고 둘 가운데 작은 쪽에 맞춘다(세로가 낮은 와이드 모니터에서 줄 수가 줄지 않게).
@@ -1847,6 +1850,21 @@ function monthRows(ym){
   return rows;
 }
 
+/* ═══ 순응후 사용시간이 비었거나 0 인 달 (v2026.12.04.1 — 사용자 2026-12-04 "순응후 사용시간이 0시간 또는 비워져 있는 사람들은 세금계산서나 현금영수증 내보내기 전에 한번 알람")
+   이중형(BiPAP)은 LMTS 가 클라우드에서 사용 자료를 받지 못해 순응후 줄이 평균 0 · 통과여부 N 으로 온다 → 차트는 0 을 실제 값으로 받아 그 달을 전액 본인부담으로 계산한다
+   (2026-11월 실제 월청구자료에 그런 줄 1개). USB 로 받은 사용 보고서의 시간을 넣기 전에 영수증 · 계산서 · CMS 를 만들면 고치기가 복잡해서, 만들기 전에 한 번 묻는다.
+   대상: 청구할(해외 · 개인사용 · 처방 공백이 아닌) 순응후 구간이 있고 · 직접 넣은 시간이 없고 · LMTS 값이 없거나(blank) 0(zero)인 환자.
+   직접 넣은 값은 0 이어도 '확인한 것'으로 본다(실제로 안 쓴 달 = 0 을 직접 넣음). 기기 종류는 가리지 않는다(사용자 "모두 봐주세요" — 자동형도 클라우드가 끊기면 0 으로 온다). ═══ */
+function avgGapOf(r){
+  const {p,c}=r||{};
+  if(!p||!c||!Array.isArray(c.units)||c.avgSrc==='manual')return null;
+  const post=c.units.filter(u=>u.kind!=='exc'&&u.phase==='post');
+  if(!post.length||(c.avgMin!=null&&c.avgMin>0))return null;
+  return {kind:c.avgMin==null?'blank':'zero',bipap:p.device==='이중형',post};
+}
+const avgGapTxt=g=>g.kind==='blank'?(g.bipap?'순응후 평균사용시간 (이중형 — USB 보고서의 시간 입력)':'순응후 평균사용시간')
+  :(g.bipap?'순응후 평균사용시간 0시간 (이중형 — USB 보고서의 시간 입력)':'순응후 평균사용시간 0시간 (LMTS 값 — 실제로 안 쓴 달인지 확인)');
+const avgGapBadge=r=>{const g=avgGapOf(r);return g?`<span class="badge warn" title="${esc(avgGapTxt(g))} — 영수증 · 계산서 · CMS 파일을 만들기 전에 확인하세요. 실제로 쓰지 않은 달이면 0 을 직접 넣으면 됩니다">${g.kind==='zero'?'0시간?':'입력'}</span>`:'';};
 /* ================== 렌더: 월별 청구 ================== */
 /* 이번 달 할 일 판정 — 환자·월 행마다 어떤 대기 상태인지 (칩 클릭 → 해당 환자만 표시) */
 function todoOf(r){
@@ -1870,7 +1888,7 @@ function todoOf(r){
     if(!uGet(ov,u.k,'claimed')&&devCtIn(p,u).some(x=>devCtOf(x).st==='todo'))need.push('기기 교체 — 표준계약서 다시 쓰기(청구에 첨부)');
     if(u.phase==='post'){const rxq=u.frozen?{}:rxPeriodFor(p,u);if(rxq.stale)need.push('처방종료일 갱신 필요');
       if(rxq.pend&&!uGet(ov,u.k,'claimed'))need.push('새 처방전 날짜 입력 — 처방 종료일만 늘어남(💊 처방 기간 연장)');
-      else if(!u.frozen&&!uGet(ov,u.k,'claimed')&&rxq.s&&rxq.e&&(u.s<rxq.s||u.e>rxq.e))need.push(`사용기간이 처방기간(~${rxq.e.slice(5)}) 밖 — 새 처방전 확인`);if(c.avgMin==null)miss.push('순응후 평균사용시간');if(p.passDateEst)miss.push('순응통과일·처방시작일(추정 — 실제 재처방일 입력)');}
+      else if(!u.frozen&&!uGet(ov,u.k,'claimed')&&rxq.s&&rxq.e&&(u.s<rxq.s||u.e>rxq.e))need.push(`사용기간이 처방기간(~${rxq.e.slice(5)}) 밖 — 새 처방전 확인`);{const ag=avgGapOf(r);if(ag)miss.push(avgGapTxt(ag));}if(p.passDateEst)miss.push('순응통과일·처방시작일(추정 — 실제 재처방일 입력)');}
     const cd=uGet(ov,u.k,'claimed'),ca=uGet(ov,u.k,'cashApprove'),ta=uGet(ov,u.k,'taxApprove');
     const needC=!card&&u.bonin>0,needT=u.gong>0;
     const docsOk=(!needC||!!ca)&&(!needT||!!ta);
@@ -1935,7 +1953,7 @@ function renderMonth(){
       return cd?`<td class="stk stk2" style="white-space:nowrap"><button class="badge tgl b20" data-act="unclaim" data-k="${k}" data-id="${p.id}" title="공단 청구 완료 ${esc(cd)} — 당시 값으로 고정됨. 누르면 해제(확인창)">✓ 청구완료 ${cd.slice(5).replace('-','.')}</button>${uu&&uu.diff?` <span class="badge warn" title="현재 계산: 본인 ${won(uu.live.bonin)} / 공단 ${won(uu.live.gong)} / 총 ${won(uu.live.total)} · ${uu.live.days}일 — 청구 당시 값과 다름">⚠️ 현재와 다름</span>`:''}</td>`
                :`<td class="stk stk2"><button class="btn sm" data-act="claimDone" data-k="${k}" data-id="${p.id}" title="건강보험공단 요양비 청구를 마쳤을 때 표시 (확인창이 한 번 더 뜹니다) — 표시하면 이 구간의 금액·기간이 당시 값으로 고정됩니다">청구완료</button></td>`;
     };
-    const avgHtml=`      ${c.units.some(u=>u.phase==='post')?`<span class="avgwrap" title="순응 후 월평균 사용시간 — 직접 입력(h:mm 또는 분). 비우면 LMTS 값${c.avgLmts!=null?` ${hm(c.avgLmts)}`:'(없음)'}. 2시간 미만이면 그 달 요양비 미지급(전액 본인부담)">⏱<input class="inline avgin${c.avgSrc==='manual'?' on':''}" value="${c.avgSrc==='manual'?hmColon(c.avgMin):''}" placeholder="${c.avgLmts!=null?hmColon(c.avgLmts):'h:mm'}" data-f="avgMinManual" data-id="${p.id}"${docLock?' disabled':''}>${c.avgSrc==='manual'?`<span class="badge warn" title="수동 입력값 사용 중${c.avgLmts!=null?` · LMTS ${hm(c.avgLmts)}`:''}">수동</span>`:''}</span>`:''}
+    const avgHtml=`      ${c.units.some(u=>u.phase==='post')?`<span class="avgwrap" title="순응 후 월평균 사용시간 — 직접 입력(h:mm 또는 분). 비우면 LMTS 값${c.avgLmts!=null?` ${hm(c.avgLmts)}`:'(없음)'}. 2시간 미만이면 그 달 요양비 미지급(전액 본인부담)">⏱<input class="inline avgin${c.avgSrc==='manual'?' on':''}" value="${c.avgSrc==='manual'?hmColon(c.avgMin):''}" placeholder="${c.avgLmts!=null?hmColon(c.avgLmts):'h:mm'}" data-f="avgMinManual" data-id="${p.id}"${docLock?' disabled':''}>${c.avgSrc==='manual'?`<span class="badge warn" title="수동 입력값 사용 중${c.avgLmts!=null?` · LMTS ${hm(c.avgLmts)}`:''}">수동</span>`:''}${avgGapBadge({p,c})}</span>`:''}
     `;
     const segsHtml = c.byDate ? `<div class="segchips">
       ${c.units.map(u=>`<span class="badge ${u.kind==='exc'?'exc':(u.phase==='pre'?'b50':'b20')}" title="${u.s}~${u.e}${u.kind==='exc'?(u.priv?' 개인사용(전액 본인부담 · 공단 청구 없음)':u.gap?' 처방 공백(처방전이 없는 날 · 전액 본인부담)':' 해외 체류(개인사용 100%)'):(u.rxSplit?` · 압력 ${pressureAt(p,u.s)}${u.rxNew?' (재처방)':''}`:'')+(u.devSplit?` · S/N ${esc(devOn(p,u.e).sn||'—')}${u.devNew?' (기기 교체 뒤)':''}`:'')}">${u.kind==='exc'?excKo(u):(u.phase==='pre'?'순응중':'순응후')}${uTag(u)} ${u.kind==='exc'?'100%':Math.round(u.rate*100)+'%'} ${u.days}일</span>`).join(' ')}
@@ -3981,6 +3999,64 @@ function avgChoiceDialog(rows){
     $('#avBack').onclick=e=>{if(e.target.id==='avBack')done(null);};
   });
 }
+/* ═══ ⏱ 순응후 사용시간 확인 창 — 현금영수증 · 세금계산서 · CMS 파일 · 본인부담금 문자 · 공단 청구 자동입력 파일을 만들기 전에 (v2026.12.04.1)
+   경고만 한다(사용자 2026-12-04 "경고만"): 그 자리에서 시간을 넣을 수 있고, 남겨 둔 채로도 계속할 수 있다. 설정 › 급여 규정에서 끌 수 있다(settings.avgGuard===false).
+   공단 청구를 이미 끝낸 구간뿐인 환자는 묻지 않는다. 승인번호가 있어 잠긴 달은 보여 주되 여기서는 못 고친다(월별 청구에서 승인번호를 지운 뒤).
+   창 안에서 넣은 값은 월별 청구의 ⏱ 칸에 직접 넣은 것과 같다(ov.avgMinManual). ═══ */
+const avgGuardIds=ym=>monthRows(ym).filter(r=>{const g=avgGapOf(r);return !!g&&g.post.some(u=>!uGet(r.ov,u.k,'claimed'));}).map(r=>r.p.id);
+async function avgGuard(ym,what){
+  if(!state||!ym||state.settings.avgGuard===false)return true;
+  let ids=[];try{ids=avgGuardIds(ym);}catch(e){console.error('사용시간 확인 오류',e);return true;}
+  if(!ids.length)return true;
+  return (await avgGapDialog(ym,ids,what))===true;
+}
+function avgGapDialog(ym,ids,what){
+  return dlgQueue((finish,mark)=>{
+    let changed=false;
+    const minM=(state.settings.rule2h||{}).minMinutes??120;
+    const rowOf=id=>{const p=state.patients.find(q=>q.id===id);if(!p)return null;const ov=getOv(ym,id),c=calcPatientMonth(p,ym,ov);return (c&&c.active)?{p,ov,c}:null;};
+    const span=r=>r.c.units.filter(u=>u.kind!=='exc'&&u.phase==='post').map(u=>`${String(u.s||'').slice(5)} ~ ${String(u.e||'').slice(5)}`).join(', ');
+    const calcTxt=r=>r.c.selfFull?`<b style="color:var(--red)">전액 본인부담</b> ${won(r.c.bonin)}원<br><span class="hint">공단 0원</span>`:`본인 ${won(r.c.bonin)}원<br><span class="hint">공단 ${won(r.c.gong)}원</span>`;
+    const stTxt=r=>{const g=avgGapOf(r);
+      if(g)return `<span class="badge warn">${g.kind==='zero'?'0시간 — 확인 필요':'비어 있음'}</span>`;
+      const m=r.c.avgMin;
+      return `<span class="badge b20">✓ ${hmColon(m)} (${m}분)</span>`+((m!=null&&m<minM)?` <span class="hint">${minM}분 미만</span>`:(r.c.selfFull?` <span class="hint" style="color:var(--red)">아직 전액 본인부담 — 월별 청구의 100% 지정을 확인하세요</span>`:''));};
+    const rowHtml=r=>{const bp=r.p.device==='이중형',lock=ovDocLocked(r.ov);
+      return `<tr data-id="${esc(r.p.id)}"${bp?' style="background:#fff3e0"':''}>
+        <td><b>${esc(r.p.name)}</b> <span class="hint">${esc(r.p.mgmtCode||'')}</span></td>
+        <td style="white-space:nowrap">${esc(r.p.device||'')}${bp?' <span class="badge exc" title="이중형은 LMTS 가 사용 자료를 받아 오지 못합니다 — USB 로 받은 사용 보고서의 하루 평균 사용시간을 넣어 주세요">USB 보고서</span>':''}</td>
+        <td class="hint" style="white-space:nowrap">${esc(span(r))}</td>
+        <td style="white-space:nowrap">${r.c.avgLmts==null?'없음':hmColon(r.c.avgLmts)}${(r.ov.selfFull===true&&r.ov.selfFullSrc==='lmts')?' <span class="hint">통과여부 N</span>':''}</td>
+        <td class="ag-calc">${calcTxt(r)}</td>
+        <td style="white-space:normal">${lock?`<span class="hint" title="이 달은 ${esc(monthLockWhy(ym,r.p.id))}가 기록되어 잠겨 있습니다 — 고치려면 월별 청구에서 그 달의 승인번호를 먼저 지우고, 영수증 · 계산서를 다시 발행해야 합니다">🔒 ${esc(monthLockWhy(ym,r.p.id))} — 잠김</span>`
+          :`<span style="white-space:nowrap"><input class="inline ag-in" style="width:5.2rem" placeholder="h:mm" value="${r.c.avgSrc==='manual'?hmColon(r.c.avgMin):''}"> <button class="btn sm ag-zero" title="실제로 한 번도 쓰지 않은 달이면 누르세요 — 0시간을 직접 넣은 것으로 적고 다시 묻지 않습니다">안 쓴 달(0)</button></span>`}
+          <div class="ag-st" style="margin-top:4px">${stTxt(r)}</div></td></tr>`;};
+    const rs0=ids.map(rowOf).filter(Boolean).sort((a,b)=>(b.p.device==='이중형')-(a.p.device==='이중형'));
+    $('#dlgHost').innerHTML=`<div class="modalBack" id="agBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:860px;max-width:96vw">
+      <h3>⏱ 순응후 사용시간 확인 — ${ym.replace('-','년 ')}월 ${rs0.length}명</h3>
+      <div class="hint" style="margin-bottom:8px;line-height:1.7">순응후 평균 사용시간이 <b>비어 있거나 0시간</b>인 환자입니다. 이대로 만들면 금액이 틀릴 수 있습니다 — 0시간이면 그 달이 <b>전액 본인부담</b>으로 계산됩니다.<br>
+        사용 보고서의 하루 평균 사용시간을 넣어 주세요(<b>5:30</b> 처럼 시간:분 — 숫자만 쓰면 <b>분</b>입니다). 넣으면 금액이 바로 다시 계산됩니다. 실제로 쓰지 않은 달이면 [안 쓴 달(0)]을 누르세요.</div>
+      <div class="tblwrap" style="max-height:52vh;overflow:auto"><table class="grid" style="font-size:.84rem"><thead><tr><th>환자</th><th>기기</th><th>순응후 기간</th><th>LMTS 값</th><th>지금 계산</th><th>사용시간 넣기</th></tr></thead><tbody id="agBody">${rs0.map(rowHtml).join('')}</tbody></table></div>
+      <div class="actions" style="justify-content:space-between;align-items:center"><button class="btn" id="agCancel">그만두기</button><span id="agFoot"></span></div></div></div>`;
+    const done=v=>{$('#dlgHost').innerHTML='';if(changed){try{renderAll();}catch(e){console.error('사용시간 확인 뒤 화면 그리기 오류',e);}}finish(v);};
+    const paintFoot=()=>{const f=$('#agFoot');if(!f)return;const left=ids.map(rowOf).filter(r=>r&&avgGapOf(r)).length;
+      f.innerHTML=left?`<span class="hint" style="margin-right:8px">아직 ${left}명 남음</span><button class="btn danger" id="agGo">남은 ${left}명은 그대로 두고 ${esc(what)}</button>`:`<button class="btn primary" id="agGo">${esc(what)}</button>`;
+      $('#agGo').onclick=()=>done(true);};
+    const paint=id=>{const tr=[...document.querySelectorAll('#agBody tr')].find(t=>t.dataset.id===id),r=rowOf(id);
+      if(tr&&r){tr.querySelector('.ag-calc').innerHTML=calcTxt(r);tr.querySelector('.ag-st').innerHTML=stTxt(r);}paintFoot();};
+    const save=(id,m)=>{if(!state||ovDocLocked(getOv(ym,id)))return;setOv(ym,id,{avgMinManual:m==null?null:String(m)});changed=true;paint(id);};
+    $('#agBody').addEventListener('change',e=>{const el=e.target;if(!el.classList||!el.classList.contains('ag-in'))return;
+      const v=el.value.trim(),m=v===''?null:parseHM(v);
+      if(v!==''&&m==null){el.classList.add('bad');return;}
+      el.classList.remove('bad');if(m!=null)el.value=hmColon(m);save(el.closest('tr').dataset.id,m);});
+    $('#agBody').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('ag-in'))e.target.blur();});
+    $('#agBody').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.ag-zero');if(!b)return;
+      const tr=b.closest('tr'),inp=tr.querySelector('.ag-in');if(inp){inp.value='0:00';inp.classList.remove('bad');}save(tr.dataset.id,0);});
+    $('#agCancel').onclick=()=>done(false);
+    $('#agBack').onclick=e=>{if(e.target.id==='agBack')done(false);};
+    paintFoot();
+  });
+}
 /* ===== LMTS 순응중 관리 가져오기 =====
    순응기간(순응시작~순응종료 90일)·연속 30일 통과기간(통과시작~통과종료)·4시간 사용일·PSG 검사일·상태(순응중/순응통과/실패).
    공단 순응후 처방 청구에 필요한 "연속 30일 중 4시간 이상 사용일수"의 공식 출처 (2026-09-05 실자료). */
@@ -5179,7 +5255,8 @@ function tplWorkbook(which){
 }
 $('#ntsOnlyNew').addEventListener('change',()=>{state.settings.ntsOnlyNew=$('#ntsOnlyNew').checked;persist();renderNts();});
 $('#btnCashXls').onclick=async()=>{
-  const ym=curYM();const{cash}=ntsRows(ym);
+  const ym=curYM();if(!await avgGuard(ym,'현금영수증 파일 만들기')||!state)return;   /* ⏱ 순응후 사용시간이 비었거나 0 인 환자 — 만들기 전에 한 번 */
+  const{cash}=ntsRows(ym);
   if(!cash.length){showMsg('안내','현금영수증 대상이 없습니다.');return;}
   {const nn=cash.filter(r=>isNoName(r.p));if(nn.length){showMsg('성명 미입력',`${nn.map(r=>r.p.name).join(', ')}\n이름이 없는 환자가 있습니다. [환자 관리]에서 성명을 입력한 뒤 파일을 만드세요.`);return;}}
   const idSrc=$('#ntsIdSrc').value;
@@ -5289,6 +5366,7 @@ function cmsDialog(ym,d,preview){
 }
 $('#btnCmsXls').onclick=async()=>{
   const ym=curYM();if(!ym)return;
+  if(!await avgGuard(ym,'CMS 파일 만들기')||!state)return;
   const cs=state.settings.cms||{};
   const billYm=ymAdd(ym,Number(cs.offset??1)).replace('-',''),day=String(cs.day||'10');
   const d={billYm,day,payDate:billYm+day.padStart(2,'0'),contract:cs.contract||'001',member:cs.member||'문신혜',excludeCard:cs.excludeCard!==false,includeMask:!!cs.includeMask};
@@ -5394,6 +5472,7 @@ function claimxBuild(ym,opt){
       if(!card&&u.bonin>0&&String(ca).length!==9)warn.push('현금영수증 승인번호가 9자리가 아님');
       if(rxp.renew&&rxp.renew.date===u.s)warn.push('새 처방전의 첫 청구');
       if(ins.code==='SC')warn.push('차상위 — 공단 화면의 자격 · 금액 확인');
+      if(u.phase==='post'&&c.avgMin==null)warn.push('순응후 평균사용시간이 비어 있음 — 월평균사용시간 칸이 빈 채로 나갑니다');
       if(!u.frozen&&devCtIn(p,u).some(x=>devCtOf(x).st==='todo'))warn.push('기기 교체 — 표준계약서를 아직 다시 쓰지 않음(청구에 첨부)');
       else if(!u.frozen&&devCtIn(p,u).length)warn.push('기기 교체 — 다시 쓴 표준계약서 첨부');
       if(ctS&&ctS>u.s)warn.push(`업체계약기간이 사용기간 첫날보다 뒤(${ctS})에 시작`);
@@ -5440,6 +5519,7 @@ function renderClaimx(){
 $('#claimxAll').addEventListener('change',renderClaimx);
 $('#btnClaimXls').onclick=async()=>{
   const ym=curYM();if(!ym||!labOn('claimx'))return;
+  if(!await avgGuard(ym,'공단 청구 자동입력 파일 만들기')||!state)return;
   const withClaimed=$('#claimxAll').checked;
   let b=claimxBuild(ym,{withClaimed});
   const holdTxt=x=>x.hold.length?`\n\n청구 대상인데 뺀 것 ${x.hold.length}건:\n${x.hold.map(h=>`· ${claimxWho(h)}\n   ${h.why.join('\n   ')}`).join('\n')}`:'';
@@ -5493,7 +5573,8 @@ function importCmsFile(aoa,h,fname){
   return true;
 }
 $('#btnTaxXls').onclick=async()=>{
-  const ym=curYM();const{tax}=ntsRows(ym);
+  const ym=curYM();if(!await avgGuard(ym,'세금계산서 파일 만들기')||!state)return;
+  const{tax}=ntsRows(ym);
   if(!tax.length){showMsg('안내','세금계산서 대상이 없습니다.');return;}
   {const nn=tax.filter(r=>isNoName(r.p));if(nn.length){showMsg('성명 미입력',`${nn.map(r=>r.p.name).join(', ')}\n이름이 없는 환자가 있습니다. [환자 관리]에서 성명을 입력한 뒤 파일을 만드세요.`);return;}}
   const missR=tax.filter(r=>digits(r.p.rrn).length!==13);
@@ -6085,6 +6166,7 @@ function renderSettings(){
   renderUiz();
   for(const[id,path]of SETMAP){const el=$('#'+id);if(el)el.value=getPath(state.settings,path)??'';}
   $('#set_r_enabled').value=state.settings.rule2h.enabled?'1':'0';
+  {const ag=$('#set_avg_guard');if(ag)ag.value=state.settings.avgGuard===false?'0':'1';}
   renderStorageStatus();renderAutoBackup();try{renderLabBox();}catch(e){console.error('실험실 설정 오류',e);}try{renderMsgBox();}catch(e){console.error('문자 발송 설정 오류',e);}try{renderStoreMeter();}catch(e){console.error('저장 공간 표시 오류',e);}
   $('#docPresets').innerHTML=(state.settings.doctors||[]).map((d,i)=>
     `<div class="setrow"><label>${esc(d.name)}</label>
@@ -6112,6 +6194,7 @@ $('#btnDocAdd').onclick=()=>{
 $('#set_r_enabled').addEventListener('change',()=>{
   state.settings.rule2h.enabled=$('#set_r_enabled').value==='1';persist();
 });
+$('#set_avg_guard').addEventListener('change',()=>{state.settings.avgGuard=$('#set_avg_guard').value!=='0';persist();});
 $$('#tab-settings input').forEach(el=>el.addEventListener('change',()=>{
   for(const[id,path]of SETMAP){
     const e2=$('#'+id);if(!e2)continue;
@@ -9744,7 +9827,7 @@ async function msgBillXls0(){
   msgBatchAdd(B,pk,null,'xls');persist();B.sel=new Set();msgBillDraw();
   docboxNote(`📝 ${pk.length}명 — 엑셀로 보낸 것으로 기록했습니다`,5000);
 }
-$('#btnMonthMsg').onclick=openMsgBill;
+$('#btnMonthMsg').onclick=async()=>{if(!await avgGuard(curYM(),'본인부담금 문자 창 열기')||!state)return;openMsgBill();};   /* ⏱ 틀린 금액이 환자에게 먼저 나가지 않게 */
 
 /* ───── ⚙️ 설정 › 💬 문자 발송 › 💛 알림톡 ───── */
 function ataBoxHtml(){
@@ -9974,7 +10057,7 @@ window.__selftest=function(){
   const fp=calcCore(89000,[{d:31,r:.2}],31,0,false,prices);
   if(fp.bonin===17800&&fp.gong===71200)ok5++;else console.warn('FAIL5-3',fp);
   /* 구간 분리(청구 단위) — 구간별 금액과 합계가 기존 검증값과 같아야 함 */
-  let ok6=0,ok7=0,ok8=0,ok9=0,ok10=0,ok11=0;
+  let ok6=0,ok7=0,ok8=0,ok9=0,ok10=0,ok11=0,ok21=0;
   {
     const saved=state;
     state={settings:{prices,rule2h:{enabled:false}}};
@@ -10011,6 +10094,14 @@ window.__selftest=function(){
       c8=calcPatientMonth(mk(pp),'2026-07',{mask:false,avgMin:'100',avgMinManual:'130'});if(c8.avgSrc==='manual'&&!c8.selfFull&&c8.gong===71200&&c8.avgLmts===100)ok8++;else console.warn('FAIL8-3',c8);
       c8=calcPatientMonth(mk(pp),'2026-07',{mask:false,avgMin:'58',selfFull:true,selfFullSrc:'lmts',avgMinManual:'124'});if(!c8.selfFull&&c8.gong===71200)ok8++;else console.warn('FAIL8-4',c8);
       c8=calcPatientMonth(mk(pp),'2026-07',{mask:false,avgMin:'300',selfFull:true,selfFullSrc:'user',avgMinManual:'200'});if(c8.selfFull&&c8.gong===0)ok8++;else console.warn('FAIL8-5',c8);
+      /* ⏱ 순응후 사용시간 확인(v2026.12.04.1): 비었거나 LMTS 0 이면 잡고, 직접 넣은 값(0 포함)은 잡지 않는다 */
+      {const gp=(o,ov)=>{const p=mk({...pp,...o}),c=calcPatientMonth(p,'2026-07',ov);return {p,c,g:avgGapOf({p,c})};};
+        let x=gp({},{mask:false});if(x.g&&x.g.kind==='blank'&&!x.g.bipap&&avgGapTxt(x.g)==='순응후 평균사용시간'&&!x.c.selfFull)ok21++;else console.warn('FAIL21-1',x);
+        x=gp({device:'이중형'},{mask:false,avgMin:'0',selfFull:true,selfFullSrc:'lmts'});if(x.g&&x.g.kind==='zero'&&x.g.bipap&&/USB/.test(avgGapTxt(x.g))&&x.c.selfFull&&x.c.gong===0&&/0시간\?/.test(avgGapBadge(x)))ok21++;else console.warn('FAIL21-2',x);
+        x=gp({device:'이중형'},{mask:false,avgMin:'0',selfFull:true,selfFullSrc:'lmts',avgMinManual:'330'});if(!x.g&&!x.c.selfFull&&x.c.gong>0&&avgGapBadge(x)==='')ok21++;else console.warn('FAIL21-3',x);
+        x=gp({},{mask:false,avgMin:'0',selfFull:true,selfFullSrc:'lmts',avgMinManual:'0'});if(!x.g&&x.c.selfFull&&x.c.gong===0)ok21++;else console.warn('FAIL21-4',x);
+        x=gp({},{mask:false,avgMin:'300'});const y=gp({passDate:null,rxStart:'2026-07-01'},{mask:false});if(!x.g&&!y.g)ok21++;else console.warn('FAIL21-5',x,y);
+        x=gp({},{mask:false,avgMin:'0'});if(x.g&&x.g.kind==='zero'&&!x.g.bipap&&/LMTS 값/.test(avgGapTxt(x.g))&&x.c.selfFull)ok21++;else console.warn('FAIL21-6',x);}
       state.settings.rule2h={enabled:false};
       /* 해외 분리 청구 (LMTS 월청구자료관리 (9) 2026-09 이성행 실자료): 9/1~23 순응중 · 9/24~25 해외 · 9/26~27 순응중 · 9/28~ 순응후(재처방) */
       const lee={id:'t9',device:'자동형',rentStart:'2026-07-11',rxStart:'2026-09-28',passDate:'2026-09-28',rentEnd:null,insureType:'IB'};
@@ -10700,7 +10791,7 @@ window.__selftest=function(){
     if(V(8,'개인부담율')===1&&V(8,'통과여부')==='N'&&V(8,'품목규격')===''&&cv2.warn.length===1&&/Z00001/.test(cv2.warn[0])&&cv2.unknown.join()==='처음보는말'&&cv2.aoa[2][cv2.h.indexOf('처방유형')]==='')ok20++;else console.warn('FAIL20-5',cv.aoa[8],cv2.warn,cv2.unknown);
   }
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 문자 ${ok15}/13`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };
