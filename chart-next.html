@@ -973,7 +973,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.04.2';
+const APP_VERSION='2026.12.04.3';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -1888,7 +1888,8 @@ function todoOf(r){
     if(!uGet(ov,u.k,'claimed')&&devCtIn(p,u).some(x=>devCtOf(x).st==='todo'))need.push('기기 교체 — 표준계약서 다시 쓰기(청구에 첨부)');
     if(u.phase==='post'){const rxq=u.frozen?{}:rxPeriodFor(p,u);if(rxq.stale)need.push('처방종료일 갱신 필요');
       if(rxq.pend&&!uGet(ov,u.k,'claimed'))need.push('새 처방전 날짜 입력 — 처방 종료일만 늘어남(💊 처방 기간 연장)');
-      else if(!u.frozen&&!uGet(ov,u.k,'claimed')&&rxq.s&&rxq.e&&(u.s<rxq.s||u.e>rxq.e))need.push(`사용기간이 처방기간(~${rxq.e.slice(5)}) 밖 — 새 처방전 확인`);{const ag=avgGapOf(r);if(ag)miss.push(avgGapTxt(ag));}if(p.passDateEst)miss.push('순응통과일·처방시작일(추정 — 실제 재처방일 입력)');}
+      else if(!u.frozen&&!uGet(ov,u.k,'claimed')&&rxq.s&&rxq.e&&(u.s<rxq.s||u.e>rxq.e))need.push(`사용기간이 처방기간(~${rxq.e.slice(5)}) 밖 — 새 처방전 확인`);{const ag=avgGapOf(r);if(ag)miss.push(avgGapTxt(ag));}if(p.passDateEst)miss.push('순응통과일·처방시작일(추정 — 실제 재처방일 입력)');
+      if(!u.frozen&&!uGet(ov,u.k,'claimed')&&docboxClaimKind(p,u)==='pass'&&awMissing(p)&&!['IN','MC'].includes(insOf(p).code))miss.push('순응 판정 값 (연속 30일 사용기간 · 4시간 이상 일수 — 통과 뒤 첫 청구에 필요 · 환자 차트의 할 일 또는 환자 수정)');}
     const cd=uGet(ov,u.k,'claimed'),ca=uGet(ov,u.k,'cashApprove'),ta=uGet(ov,u.k,'taxApprove');
     const needC=!card&&u.bonin>0,needT=u.gong>0;
     const docsOk=(!needC||!!ca)&&(!needT||!!ta);
@@ -2528,7 +2529,7 @@ function openClaimView(pid,k){
     :`<span class="cvl">APAP</span>${chip(prs[0]||'',prs[0])}<span class="hint">~</span>${chip(prs[1]||prs[0]||'',prs[1]||prs[0])}`;
   const d4=PP.adaptDays4h;
   const detailHtml=`<div class="cvdet"><span class="cvai">${pressHtml}<span class="hint">cmH₂O</span></span>`
-    +(post?`<span class="cvai"><span class="cvl">연이은 30일</span>${PP.adaptWinStart?range(PP.adaptWinStart,PP.adaptWinEnd||addDays(PP.adaptWinStart,29)):'<span class="cvv empty">— 순응중 관리.xlsx</span>'}</span>`
+    +(post?`<span class="cvai"><span class="cvl">연이은 30일</span>${PP.adaptWinStart?range(PP.adaptWinStart,PP.adaptWinEnd||addDays(PP.adaptWinStart,29)):'<span class="cvv empty" title="📋 환자 차트의 할 일 [⏱ 순응 판정 값 넣기] · 환자 수정 · LMTS 순응중 관리.xlsx 로 넣습니다">— 없음(환자 차트 · 순응중 관리.xlsx)</span>'}</span>`
       +`<span class="cvai"><span class="cvl">4시간 이상</span>${d4!=null?chip(d4+'일',d4,d4<21?'warn':''):'<span class="cvv empty">—</span>'}${d4!=null&&d4<21?'<span class="hint" style="color:var(--red)">21일 미만 — 재처방 불가</span>':''}</span>`:'')
     +`</div>`;
   const lmRow=lm?(lm.rows||[]).find(x=>x.kind==='A'&&(!multi||Math.abs(x.rate-u.rate)<0.001)):null;
@@ -5458,8 +5459,8 @@ function claimxBuild(ym,opt){
       if(!PP.model)miss.push('모델명');
       if(digits(sup.regno).length!==10)miss.push('사업자등록번호(설정)');
       if(!sup.name)miss.push('업체명(설정)');
-      if(kind==='pass'&&(!PP.adaptWinStart||PP.adaptDays4h==null))miss.push('연이은 30일 사용기간 · 4시간 이상 일수(LMTS 순응중 관리.xlsx 가져오기)');
       if(miss.length)why.push('빠진 값: '+miss.join(' · '));
+      if(kind==='pass'&&(!PP.adaptWinStart||PP.adaptDays4h==null))why.push('순응 판정 값(연속 30일 사용기간 · 4시간 이상 사용일수)이 없습니다 — 순응 통과 뒤 첫 청구라 공단 화면에 넣어야 하는 값입니다. 📋 환자 차트의 할 일 [⏱ 순응 판정 값 넣기]나 환자 수정에서 넣거나, LMTS 순응중 관리(순응상태를 "통과"로 조회) 엑셀을 가져오세요');
       if(u.gong>0&&!(ta&&taxDate))why.push(`전자세금계산서 ${[ta?'':'승인번호',taxDate?'':'작성일자'].filter(Boolean).join(' · ')}가 없습니다`);
       if(!card&&u.bonin>0&&!(ca&&caD))why.push(`현금영수증 ${[ca?'':'승인번호',caD?'':'거래일'].filter(Boolean).join(' · ')}${caD?'가':'이'} 없습니다`);
       const rentBase=u.base+u.abAmt,rentBonin=u.rentBonin+u.abAmt,mBase=u.mask?pr.maskBase:0;
@@ -6717,6 +6718,7 @@ function chartTodos(p,ns,today){
   if(!p.passDate&&(p.adaptJudge||/통과/.test(p.adaptStatus||'')))   /* LMTS로는 통과인데 차트엔 아직 순응중 → 순응 후 처방전 받기 */
     out.push({date:p.adaptJudge||today,text:'순응 통과 — 순응 후 처방전 받으면 💊 처방 › ✅ 순응 통과 처방으로 기록',src:'순응중 관리(LMTS)',kind:'rx'});
   if(p.passDate&&p.passDateEst)out.push({date:p.passDate,text:`순응통과일 추정(${p.passDate.slice(5)}) — 처방전 날짜로 ✅ 순응 통과 처방 기록`,src:'월청구자료',kind:'rx'});
+  if(awTodoOn(p,today))out.push({date:p.passDate,text:'순응 판정 값 넣기 — 연속 30일 사용기간 · 4시간 이상 사용일수 (통과 뒤 첫 청구에 필요)',src:'순응 통과',kind:'aw'});
   const pvOn=privOn(p,today)&&!(p.rentEnd&&p.rentEnd<today);   /* 개인사용 중: 처방 종료 · 순응 기간 알림 대신 급여 재등록 안내 */
   if(pvOn&&p.privRemind){const d=diffDays(today,p.privRemind);
     if(d<=30)out.push({date:p.privRemind,text:d<=0?privDueTxt(p,today):`급여 재등록(순응 재도전) 안내 D-${d} — 개인사용 ${p.privFrom.slice(5)} 부터`,src:'개인사용',kind:'rx'});}
@@ -6773,6 +6775,7 @@ function rxApply(p,ops){
     /* prevEnd: LMTS 로 종료일이 먼저 늘어나 있던 환자는 앞 처방전의 진짜 종료일(옛 값)을 이력에 남긴다 */
     (p.rxHist=Array.isArray(p.rxHist)?p.rxHist:[]).push({start:p.rxStart||null,end:(ops.period.prevEnd!==undefined?ops.period.prevEnd:p.rxEnd)||null,kind:k,at:fd(new Date()),src:'📋 환자 차트'});}
   if(ops.pass){applyPassDate(p,ops.pass);p.passDateEst=false;}
+  if(ops.aw){p.adaptWinStart=ops.aw.s;p.adaptWinEnd=ops.aw.e;p.adaptDays4h=ops.aw.d4;}   /* ⏱ 순응 판정 값 */
   if(ops.renew)p.rxRenews=[...rxRenewsOf(p).filter(x=>x.date!==ops.renew.date),{...ops.renew,at:fd(new Date())}].sort((a,b)=>a.date<b.date?-1:1);   /* 처방전 갱신 — 그날부터 새 청구 단위 */
   if(ops.period){p.rxStart=ops.period.start;p.rxEnd=ops.period.end;}
   if(ops.priv){p.privFrom=ops.priv.from;p.privWhy=ops.priv.why;if(ops.priv.remind)p.privRemind=ops.priv.remind;else delete p.privRemind;delete p.privTo;p.memo=privMemoSync(p.memo,p);}   /* 💵 개인사용 전환 */
@@ -6797,6 +6800,80 @@ function privPlan(p,f){
   if(why==='fail'){const ae=adaptEndOf(p);if(ae&&(!p.passDate)&&date!==addDays(ae,1))lines.push(`· ⚠️ 순응기간은 ${ae} 까지입니다 — 순응 실패면 개인사용은 보통 그 다음 날(${addDays(ae,1)})부터입니다. 날짜를 확인하세요`);}
   lines.push(`· ${remind} 부터 할 일에 '급여 재등록 안내'가 뜹니다 · 특이사항에 한 줄을 남깁니다`,'· LMTS 에도 보험구분을 개인사용으로 바꿔 주세요');
   return {ops,lines,rx:{type:'priv',from:'',to:'',start:date,end:'',why,remind}};
+}
+/* ═══ ⏱ 순응 판정 값 — 연속 30일 사용기간 · 4시간 이상 사용일수 (v2026.12.04.3 — 사용자 2026-12-04 "환자차트에서 순응통과일 처방 넣을때 … 같이 넣게 해야 … 그거 없으면 청구가 안되거든")
+   순응 통과 뒤 첫 청구(docboxClaimKind 'pass')에 공단 화면이 받는 값(adaptWinStart · adaptWinEnd · adaptDays4h). LMTS 순응중 관리.xlsx 로도 들어오지만
+   순응상태를 '통과'로 바꿔 받아야 해서 자주 빠진다 → ✅ 순응 통과 처방을 적을 때 같이 넣고, 이미 적은 환자는 할 일의 [⏱ 순응 판정 값 넣기](awDialog)로 넣는다. */
+const awMissing=p=>!p.adaptWinStart||p.adaptDays4h==null;
+const awOf=p=>({s:p.adaptWinStart||'',e:p.adaptWinStart?(p.adaptWinEnd||addDays(p.adaptWinStart,29)):'',d4:p.adaptDays4h==null?null:Number(p.adaptDays4h)});
+const awTxt=aw=>`연속 30일 ${aw.s} ~ ${aw.e} · 4시간 이상 ${aw.d4}일`;
+/* 넣은 값 읽기: {s,e,d4} · 셋 다 비었으면 null · 틀리면 {err} — 종료일을 비우면 시작일 + 29일 */
+function awRead(s,e,d4){
+  s=String(s||'').trim();e=String(e||'').trim();d4=String(d4==null?'':d4).trim();
+  if(!s&&!e&&d4==='')return null;
+  if(!isYmd(s))return {err:'순응 판정 — 연속 30일 사용기간의 시작일을 넣어 주세요.'};
+  if(e&&!isYmd(e))return {err:'순응 판정 — 연속 30일 사용기간의 종료일을 확인해 주세요.'};
+  if(!e)e=addDays(s,29);
+  if(e<s)return {err:'순응 판정 — 연속 30일 사용기간의 종료일이 시작일보다 빠릅니다.'};
+  if(d4==='')return {err:'순응 판정 — 4시간 이상 사용일수를 넣어 주세요.'};
+  const n=Number(d4),span=diffDays(s,e)+1;
+  if(!Number.isInteger(n)||n<0||n>31)return {err:'순응 판정 — 4시간 이상 사용일수는 0 ~ 30 사이의 숫자로 넣어 주세요.'};
+  if(n>span)return {err:`순응 판정 — 4시간 이상 사용일수(${n}일)가 사용기간(${span}일)보다 많습니다.`};
+  return {s,e,d4:n};
+}
+/* 막지는 않고 알리기만 하는 것 */
+function awWarns(aw,p,passDate){
+  const w=[],span=diffDays(aw.s,aw.e)+1;
+  if(span!==30)w.push(`연속 30일 사용기간이 ${span}일입니다(${aw.s} ~ ${aw.e}) — 보통 30일입니다. 날짜를 확인하세요`);
+  if(aw.d4<21)w.push(`4시간 이상 사용일수가 ${aw.d4}일입니다 — 순응 통과 기준은 30일 가운데 21일 이상입니다. 값을 확인하세요`);
+  if(passDate&&aw.e>passDate)w.push(`연속 30일 사용기간이 처방전 날짜(${passDate})보다 뒤에 끝납니다 — 날짜를 확인하세요`);
+  if(p&&p.rentStart&&aw.s<p.rentStart)w.push(`연속 30일 사용기간이 계약시작일(${p.rentStart})보다 앞에서 시작합니다 — 날짜를 확인하세요`);
+  return w;
+}
+/* 할 일에 띄울 환자: 통과한 지 100일 안 · 값이 비었고 · 통과 뒤 첫 청구를 아직 안 낸 환자(오래전에 통과한 환자 · 의료급여 · 개인사용은 묻지 않는다) */
+function awTodoOn(p,today){
+  if(!p||!p.passDate||p.passDateEst||!awMissing(p))return false;
+  const d=diffDays(p.passDate,today);if(d<0||d>100)return false;
+  if(p.rentEnd&&p.rentEnd<today)return false;
+  if(['IN','MC'].includes(insOf(p).code))return false;
+  try{const ym=p.passDate.slice(0,7),ov=getOv(ym,p.id),c=calcPatientMonth(p,ym,ov);
+    if(!c||!c.active)return true;
+    const us=c.units.filter(u=>u.kind!=='exc'&&docboxClaimKind(p,u)==='pass');
+    return !us.length||us.some(u=>!uGet(ov,u.k,'claimed'));}catch(e){return true;}
+}
+/* 이미 순응 통과 처방을 적은 환자의 순응 판정 값 넣기 · 고치기 — 저장하면 true */
+function awDialog(p){
+  return dlgQueue((finish,mark)=>{
+    const cur=awOf(p);
+    $('#dlgHost').innerHTML=`<div class="modalBack" id="awBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:560px;max-width:96vw">
+      <h3>⏱ 순응 판정 값 — ${esc(p.name)}${p.mgmtCode?` <span class="hint" style="font-weight:400">${esc(p.mgmtCode)}</span>`:''}</h3>
+      <div class="hint" style="margin-bottom:10px;line-height:1.7">순응 통과 판정에 쓰인 <b>연속 30일 사용기간</b>과, 그 가운데 <b>4시간 이상 쓴 날수</b>입니다. <b>통과 뒤 첫 청구</b> 때 공단 화면에 넣는 값이라, 없으면 그 청구를 넣을 수 없습니다.<br>
+        순응 통과용 사용 보고서나 LMTS 순응중 관리 화면(통과시작일 · 통과종료일 · 4시간사용일)에서 봅니다.${p.passDate?` 순응통과일 ${esc(p.passDate)}.`:''}</div>
+      <div class="cx-frow"><label style="min-width:5.4rem">연속 30일</label><input type="date" id="awS" value="${esc(cur.s)}" style="width:9.5rem"><span style="margin:0 2px">~</span><input type="date" id="awE" value="${esc(cur.e)}" style="width:9.5rem" title="비우면 시작일 + 29일"></div>
+      <div class="cx-frow"><label style="min-width:5.4rem">4시간 이상</label><input type="number" id="aw4" min="0" max="30" value="${cur.d4==null?'':cur.d4}" placeholder="예: 24" style="width:5rem"><span class="hint">일</span></div>
+      <div id="awMsg" style="min-height:1.4rem;font-size:.82rem;line-height:1.6;margin-top:4px"></div>
+      <div class="actions"><button class="btn" id="awCancel">그만두기</button><button class="btn primary" id="awSave">저장</button></div></div></div>`;
+    const done=v=>{$('#dlgHost').innerHTML='';finish(v);};
+    const sE=$('#awS'),eE=$('#awE'),dE=$('#aw4'),msg=$('#awMsg');
+    if(!cur.s||!p.adaptWinEnd)eE.dataset.auto='1';
+    const sync=()=>{
+      if(isYmd(sE.value)&&(!eE.value||eE.dataset.auto==='1')){eE.value=addDays(sE.value,29);eE.dataset.auto='1';}
+      const r=awRead(sE.value,eE.value,dE.value);
+      msg.innerHTML=(!r||r.err)?'':awWarns(r,p,p.passDateEst?null:p.passDate).map(x=>`<div style="color:#b45309">⚠️ ${esc(x)}</div>`).join('');};
+    sE.addEventListener('input',sync);dE.addEventListener('input',sync);eE.addEventListener('input',()=>{eE.dataset.auto='';sync();});
+    $('#awSave').onclick=()=>{
+      if(!state)return done(false);
+      const r=awRead(sE.value,eE.value,dE.value);
+      if(!r){msg.innerHTML='<div style="color:var(--red)">값을 넣어 주세요.</div>';return;}
+      if(r.err){msg.innerHTML=`<div style="color:var(--red)">${esc(r.err)}</div>`;return;}
+      const q=state.patients.find(x=>x.id===p.id);if(!q)return done(false);
+      const c0=awOf(q);
+      if(c0.s===r.s&&c0.e===r.e&&c0.d4===r.d4)return done(false);
+      q.adaptWinStart=r.s;q.adaptWinEnd=r.e;q.adaptDays4h=r.d4;histTag('⏱ 순응 판정 값');persist();done(true);};
+    $('#awCancel').onclick=()=>done(false);
+    $('#awBack').onclick=e=>{if(e.target.id==='awBack')done(false);};
+    sync();setTimeout(()=>{try{(cur.s?dE:sE).focus();}catch(e){}},0);
+  });
 }
 function rxPlan(p,f){
   if((f.rx||{}).type==='priv')return privPlan(p,f);
@@ -6836,7 +6913,15 @@ function rxPlan(p,f){
     lines.push(`· 처방 기간: ${p.rxStart||'?'} ~ ${p.rxEnd||'?'} → ${date} ~ ${end}\n   순응기간 처방은 처방 이력으로 남깁니다`);
     if(to&&to!==normP(cur)){const e=addPress();if(e)return {err:e};}
     if(p.adaptJudge&&date<p.adaptJudge)lines.push(`· ⚠️ LMTS 순응판정일 ${p.adaptJudge}보다 앞 날짜입니다 — 처방전 날짜를 확인하세요`);
-    if(!p.adaptWinStart||p.adaptDays4h==null)lines.push(`· 공단 청구에 쓰는 '연이은 30일 사용기간·4시간 이상 일수'는\n   LMTS 순응중 관리.xlsx를 가져오면 채워집니다`);
+    /* ⏱ 순응 판정 값 — 통과 뒤 첫 청구에 공단 화면이 받는 값이라 이 처방과 같이 적는다(비워도 저장은 되고, 할 일 · 빠진 것 · 내보내기가 알린다) */
+    {const aw=awRead(r.awS,r.awE,r.aw4);
+      if(aw&&aw.err)return {err:aw.err};
+      if(aw){const c0=awOf(p),same=c0.s===aw.s&&c0.e===aw.e&&c0.d4===aw.d4;
+        rx.aw=aw;
+        if(same)lines.push(`· 순응 판정: ${awTxt(aw)} (그대로)`);
+        else{ops.aw=aw;lines.push(`· 순응 판정: ${awTxt(aw)}${(c0.s||c0.d4!=null)?`\n   (전에 있던 값 ${c0.s?`${c0.s} ~ ${c0.e}`:'기간 없음'} · ${c0.d4!=null?c0.d4+'일':'일수 없음'} → 바꿉니다)`:''}\n   통과 뒤 첫 청구 때 공단 화면에 넣는 값입니다`);}
+        for(const w of awWarns(aw,p,date))lines.push('· ⚠️ '+w);
+      }else if(awMissing(p))lines.push(`· ⚠️ 순응 판정 값(연속 30일 사용기간 · 4시간 이상 사용일수)이 비어 있습니다\n   이 값이 없으면 통과 뒤 첫 청구를 공단에 넣을 수 없습니다 — 지금 모르면 저장한 뒤 할 일의 [⏱ 순응 판정 값 넣기]로 넣으세요`);}
   }else{
     if(!p.passDate||date<p.passDate)return {err:'순응 통과 전(순응중) 날짜입니다.\n순응 후 첫 처방전이면 \'✅ 순응 통과 처방\'을 고르세요.'};
     /* 📋 처방 기간 연장 = 처방전 갱신(순응 후 새 처방전). 위 날짜 = 처방전 발행일, start = 처방전에 적힌 처방기간 시작일(비우면 발행일과 같음).
@@ -6867,7 +6952,7 @@ function rxPlan(p,f){
   return {ops,lines,rx};
 }
 /* 처방 기록 한 줄 (글자만 — 쓰는 곳에서 esc) */
-const rxNoteLine=(r,p)=>!r?'':r.type==='priv'?`💵 개인사용 전환 ${String(r.start||'').slice(2)} 부터 · ${PRIV_WHY[r.why]||PRIV_WHY.want} · 전액 본인부담(공단 청구 없음)${r.remind?` · 재등록 안내 ${String(r.remind).slice(2)}`:''}`:r.type==='pass'?`✅ 순응 통과 처방 ${String(r.start||'').slice(2)} ~ ${String(r.end||'').slice(2)}${p?` · 본인부담 ${Math.round(insOf(p).post*100)}% 시작`:''}${r.to?` · 압력 ${r.from||'?'} → ${r.to}`:''}`
+const rxNoteLine=(r,p)=>!r?'':r.type==='priv'?`💵 개인사용 전환 ${String(r.start||'').slice(2)} 부터 · ${PRIV_WHY[r.why]||PRIV_WHY.want} · 전액 본인부담(공단 청구 없음)${r.remind?` · 재등록 안내 ${String(r.remind).slice(2)}`:''}`:r.type==='pass'?`✅ 순응 통과 처방 ${String(r.start||'').slice(2)} ~ ${String(r.end||'').slice(2)}${p?` · 본인부담 ${Math.round(insOf(p).post*100)}% 시작`:''}${r.to?` · 압력 ${r.from||'?'} → ${r.to}`:''}${r.aw?` · 연속 30일 ${String(r.aw.s).slice(5)} ~ ${String(r.aw.e).slice(5)} 중 4시간 이상 ${r.aw.d4}일`:''}`
   :r.type==='ext'?`📋 처방 기간 연장 ${String(r.start||'').slice(2)} ~ ${String(r.end||'').slice(2)}${r.issue&&r.issue!==r.start?` (발행 ${String(r.issue).slice(2)})`:''}${r.to?` · 압력 ${r.from||'?'} → ${r.to}`:''}`
   :`💊 압력 변경 재처방 ${r.from||'?'} → ${r.to||'?'} cmH₂O`;
 const rxNoteOn=(pid,date,type)=>(state.notes||[]).some(n=>n.pid===pid&&!n.del&&!n.reverted&&n.kind==='rx'&&n.rx&&n.date===date&&(!type||n.rx.type===type||(type==='press'&&n.rx.to)));
@@ -6908,6 +6993,10 @@ function rxRevertPlan(p,n){
       ops.pass={date:back,est:!!pv.passDateEst};
       lines.push(back?`· 순응통과일: ${r.pass} → ${back}${pv.passDateEst?'(추정)':''} (원래대로)`:`· 순응통과일: ${r.pass} → 없음 (다시 순응중 · 본인부담 ${Math.round(insOf(p).pre*100)}%)`);
     }
+    if(r.aw&&pv.aw){const c0=awOf(p);   /* ⏱ 이 기록이 적은 순응 판정 값 — 그 뒤에 따로 바뀌었으면 건드리지 않는다 */
+      if(c0.s===r.aw.s&&c0.e===r.aw.e&&c0.d4===r.aw.d4){ops.aw={s:pv.aw.s||null,e:pv.aw.e||null,d4:pv.aw.d4??null};
+        lines.push((pv.aw.s||pv.aw.d4!=null)?'· 순응 판정 값(연속 30일 · 4시간 이상 일수)을 전에 있던 값으로 되돌립니다':'· 순응 판정 값(연속 30일 · 4시간 이상 일수)을 지웁니다');}
+      else lines.push('· 순응 판정 값은 그 뒤에 따로 바뀌어 그대로 둡니다');}
   }
   if(r.type==='ext'||r.type==='pass'){
     if(p.rxStart!==r.start||p.rxEnd!==r.end)return {err:`처방 기간이 그 뒤에 바뀌어(${p.rxStart||'?'} ~ ${p.rxEnd||'?'}) 되돌릴 수 없습니다.\n✏️ 정보 고치기에서 직접 고쳐 주세요.`};
@@ -6936,6 +7025,7 @@ function rxRevertApply(p,ops){
   if(ops.rxcDel){p.rxChanges=rxChangesOf(p).filter(x=>x.date!==ops.rxcDel);if(!p.rxChanges.length)delete p.rxChanges;}
   if(ops.pressure)p.pressure=ops.pressure;
   if(ops.pass){applyPassDate(p,ops.pass.date);p.passDateEst=!!(ops.pass.date&&ops.pass.est);}
+  if(ops.aw){p.adaptWinStart=ops.aw.s;p.adaptWinEnd=ops.aw.e;p.adaptDays4h=ops.aw.d4;}
   if(ops.renewDel){p.rxRenews=rxRenewsOf(p).filter(x=>x.date!==ops.renewDel);if(!p.rxRenews.length)delete p.rxRenews;}
   if(ops.period){p.rxStart=ops.period.start;p.rxEnd=ops.period.end;
     if(ops.period.hi>=0&&Array.isArray(p.rxHist)){p.rxHist.splice(ops.period.hi,1);if(!p.rxHist.length)delete p.rxHist;}}
@@ -7141,7 +7231,7 @@ function chartReadForm(){
   const sup={};f.querySelectorAll('input[data-sup]').forEach(x=>{if(x.checked){const q=f.querySelector(`input[data-supq="${x.dataset.sup}"]`);sup[x.dataset.sup]=Math.max(1,Math.round(Number(q&&q.value)||1));}});
   const by=$('#cxBy').value;
   return {date:$('#cxDate').value,by:by==='__add'?'':by.trim(),via:segv('via')||'phone',kind:segv('kind')||'con',
-    rx:{type:segv('rxt')||'press',to:($('#cxRxTo')||{}).value||'',end:($('#cxRxEnd')||{}).value||'',start:segv('rxt')==='ext'?(($('#cxRxPs')||{}).value||''):'',...(segv('rxt')==='priv'?{why:($('#cxPvWhy')||{}).value||'want',remind:($('#cxPvRemind')||{}).value||''}:null)},
+    rx:{type:segv('rxt')||'press',to:($('#cxRxTo')||{}).value||'',end:($('#cxRxEnd')||{}).value||'',start:segv('rxt')==='ext'?(($('#cxRxPs')||{}).value||''):'',awS:($('#cxRxAwS')||{}).value||'',awE:($('#cxRxAwE')||{}).value||'',aw4:($('#cxRxAw4')||{}).value||'',...(segv('rxt')==='priv'?{why:($('#cxPvWhy')||{}).value||'want',remind:($('#cxPvRemind')||{}).value||''}:null)},
     trip:{dep:($('#cxTripDep')||{}).value||'',arr:($('#cxTripArr')||{}).value||''},
     dev:{type:segv('devt')||'swap',why:segv('devw')||'fault',sn:($('#cxDevSn')||{}).value||'',model:($('#cxDevModel')||{}).value||'',mfgYm:($('#cxDevMfg')||{}).value||'',
       symptom:($('#cxDevSym')||{}).value||'',send:($('#cxDevSend')||{}).value||'',temp:!!($('#cxDevTemp')&&$('#cxDevTemp').checked),ct:segv('devc')||'todo',ctDate:($('#cxDevCtDate')||{}).value||'',ctStart:($('#cxDevCtStart')||{}).value||''},
@@ -7202,7 +7292,7 @@ async function chartSaveNote(){
     if(prevLink&&f.maskLinked!==prevLink)showMsg('월별 청구 마스크',`${Number(prevLink.slice(5))}월 월별 청구의 '마스크' 체크는 그대로 두었습니다.\n빼야 하면 📅 월별 청구에서 끄세요.`);
     if(ed){noteApplyEdit(ed,f,whoNow()||f.by,at);chartDrafts.delete('e:'+ed.id);chartUI.edit=null;}
     else{const nn=noteNew(p.id,f,at);
-      if(rxP){const pv0=p.passDate||null;nn.rx={...rxP.rx,prev:{pressure:p.pressure||'',rxStart:p.rxStart||null,rxEnd:p.rxEnd||null,passDate:pv0,passDateEst:!!p.passDateEst}};rxApply(p,rxP.ops);if((p.passDate||null)!==pv0)clearManualDays(p.id);histTag('💊 처방 기록');histEffNext=f.date;histNidNext=nn.id;}
+      if(rxP){const pv0=p.passDate||null;nn.rx={...rxP.rx,prev:{pressure:p.pressure||'',rxStart:p.rxStart||null,rxEnd:p.rxEnd||null,passDate:pv0,passDateEst:!!p.passDateEst,...(rxP.ops.aw?{aw:{s:p.adaptWinStart||null,e:p.adaptWinEnd||null,d4:p.adaptDays4h??null}}:null)}};rxApply(p,rxP.ops);if((p.passDate||null)!==pv0)clearManualDays(p.id);histTag('💊 처방 기록');histEffNext=f.date;histNidNext=nn.id;}
       if(tripP){nn.trip={dep:tripP.dep,arr:tripP.arr,yms:tripP.add.map(x=>x.ym),skip:tripP.skip.map(x=>({ym:x.ym,why:x.why}))};tripApply(p,tripP);if(tripP.add.length){histTag('✈️ 해외 기록');histNidNext=nn.id;}}
       if(devP){const r=devSwapApply(p,devP,nn.id,at,f.by||whoNow());nn.dev={...devP.dev,asId:r.asId,cid:r.cid};
         if(devP.ops.chg){histTag('🛠 고장·교체');histEffNext=f.date;histNidNext=nn.id;histSnExplNext=true;}}
@@ -7411,6 +7501,10 @@ function renderChart0(){
         <div class="cx-frow hidden" id="cxRxPv"><label>개인사용</label><select id="cxPvWhy" style="width:auto"${(dft.rx&&dft.rx.why)?' data-auto="0"':''}>${Object.keys(PRIV_WHY).map(k=>`<option value="${k}" ${((dft.rx&&dft.rx.why)||'want')===k?'selected':''}>${PRIV_WHY[k]}</option>`).join('')}</select><span class="hint" style="margin:0 6px 0 10px">급여 재등록을 알릴 날</span><input type="date" id="cxPvRemind" value="${esc((dft.rx&&dft.rx.remind)||'')}" style="width:9.5rem" title="이 날부터 할 일에 '급여 재등록 안내'가 뜹니다 — 비우면 180일 뒤로 자동(순응 실패는 순응기간 다음 날부터, 그 밖은 시작일부터)"></div>
         <div class="cx-frow" id="cxRxPrRow"><label>압력</label><b id="cxRxFrom">—</b><span style="margin:0 6px">→</span><input id="cxRxTo" value="${esc((dft.rx&&dft.rx.to)||'')}" placeholder="바뀐 압력 (예: 4-7)" style="width:9rem"><span class="hint" style="margin-left:4px">cmH₂O</span></div>
         <div class="cx-frow hidden" id="cxRxPer"><label>기간</label><b id="cxRxStart">—</b><input type="date" id="cxRxPs" class="hidden" value="${esc((dft.rx&&dft.rx.start)||'')}" style="width:9.5rem" title="처방전에 적힌 처방기간의 시작일 — 보통 처방전 날짜와 같습니다. 앞 처방이 끝난 뒤에 받은 처방전은 앞 처방 종료 다음 날로 적혀 있습니다"><span style="margin:0 6px">~</span><input type="date" id="cxRxEnd" value="${esc((dft.rx&&dft.rx.end)||'')}" style="width:9.5rem"></div>
+        <div class="hidden" id="cxRxAw" title="순응 통과 판정에 쓰인 연속 30일 사용기간과, 그 가운데 4시간 이상 쓴 날수 — 통과 뒤 첫 청구 때 공단 화면에 넣는 값입니다">
+          <div class="cx-frow"><label style="min-width:3.9rem">30일 시작</label><input type="date" id="cxRxAwS" value="${esc((dft.rx&&dft.rx.awS!=null)?dft.rx.awS:(p.adaptWinStart||''))}" style="width:9.5rem"><span class="hint">연속 30일 사용기간</span></div>
+          <div class="cx-frow"><label style="min-width:3.9rem">30일 종료</label><input type="date" id="cxRxAwE" value="${esc((dft.rx&&dft.rx.awE!=null)?dft.rx.awE:(p.adaptWinStart?(p.adaptWinEnd||addDays(p.adaptWinStart,29)):''))}" style="width:9.5rem"${(dft.rx&&dft.rx.awE!=null)||p.adaptWinEnd?'':' data-auto="1"'}><span class="hint">비우면 시작일 + 29일</span></div>
+          <div class="cx-frow"><label style="min-width:3.9rem">4시간 이상</label><input type="number" id="cxRxAw4" min="0" max="30" value="${esc(String((dft.rx&&dft.rx.aw4!=null)?dft.rx.aw4:(p.adaptDays4h??'')))}" placeholder="예: 24" style="width:4.6rem"><span class="hint">일 (그 30일 가운데)</span></div></div>
         <div class="hint" id="cxRxHint"></div></div>`}
       ${ed&&ed.kind==='trip'?`<div class="cx-tripbox" id="cxTrip"><div class="t">해외 기간 — 저장된 뒤에는 여기서 못 고칩니다 (입국일은 기록의 [✈️ 입국일 넣기], 날짜가 틀렸으면 [되돌리기] 뒤 새로 쓰기)</div><div class="cx-rxl cx-trl">✈️ 출국 ${esc((ed.trip&&ed.trip.dep)||'?')} ~ 입국 ${esc((ed.trip&&ed.trip.arr)||'모름')}</div></div>`
       :`<div class="cx-tripbox${dft.kind==='trip'?'':' hidden'}" id="cxTrip"><div class="t">해외 체류 — 저장하면 걸친 달마다 📅 월별 청구 '해외' 칸에 들어갑니다 (위 날짜 = 연락받은 날)</div>
@@ -7451,7 +7545,7 @@ function renderChart0(){
       <td>${!rent.length?'<span class="hint">—</span>':cl.length===rent.length?`<span class="badge b20">✓ ${cl[0].slice(5).replace('-','.')}</span>`:`<span class="badge" style="background:#fff3e0;color:var(--amber)">대기</span>`}</td>
       <td>${card?'<span class="badge card">카드</span>':ca?'<span class="badge b20">✓ 승인</span>':'—'}</td></tr>`;}).join('');
   const todoHtml=td.map(t=>`<div class="cx-todo"><span class="dt${!t.soft&&t.date<today?' over':''}">${t.soft?`${Number(t.date.slice(5,7))}월 중`:t.date.slice(5)}</span>${esc(t.text)}
-      <span class="src">${esc(t.src)}${!t.nid?'':t.kind==='trip'?` <button class="btn sm" data-act="tripArr" data-nid="${t.nid}" title="돌아온 날(입국심사일) 넣기">✈️ 입국일 넣기</button>`
+      <span class="src">${esc(t.src)}${t.kind==='aw'?` <button class="btn sm" data-act="awEdit" title="순응 통과 판정에 쓰인 연속 30일 사용기간과 4시간 이상 쓴 날수 넣기">⏱ 순응 판정 값 넣기</button>`:!t.nid?'':t.kind==='trip'?` <button class="btn sm" data-act="tripArr" data-nid="${t.nid}" title="돌아온 날(입국심사일) 넣기">✈️ 입국일 넣기</button>`
         :t.kind==='devSend'?` <button class="btn sm" data-act="devSend" data-nid="${t.nid}" title="고장 난 기기를 수리 업체로 보낸 날 넣기">📦 발송일 넣기</button>`
         :t.kind==='devCt'?` <button class="btn sm" data-act="devCtDoc" data-nid="${t.nid}" title="서류 앱에서 새 S/N으로 표준계약서 만들기">📄 계약서 만들기</button> <button class="btn sm" data-act="devCtDone" data-nid="${t.nid}" title="서류 앱을 쓰지 않고 다시 썼을 때">✓ 다시 씀</button>`
         :t.kind==='devBack'?'':` <button class="btn sm" data-act="done" data-nid="${t.nid}" title="했음으로 표시 (기록은 남음)">✓ 했음</button>`}</span></div>`).join('')||'<div class="hint">할 일이 없습니다.</div>';
@@ -7587,6 +7681,7 @@ $('#tab-chart').addEventListener('click',e=>{
   if(act==='goDev'){chartKeepDraft();goDev(p.sn);return;}
   if(act==='claim'){openClaimView(p.id,0);return;}
   if(act==='editPat'){openPatModal(p.id,'📋 환자 차트 › 정보 고치기');return;}
+  if(act==='awEdit'){awDialog(p).then(ok=>{if(ok&&state)renderAll();});return;}
   if(act==='memo'){askModal('📝 특이사항',`${p.name}${p.mgmtCode?' ('+p.mgmtCode+')':''}\n환자 목록·환자 관리·월별 청구의 '비고'와 같은 칸입니다. 바꾸면 왼쪽 기록(변경 이력)에 남습니다.`,p.memo||'').then(v=>{
       if(v==null||!state)return;v=String(v).trim();const q=state.patients.find(x=>x.id===p.id);if(!q||v===(q.memo||''))return;
       q.memo=v;histTag('📋 환자 차트 › 특이사항');persist();renderChart();});return;}
@@ -7603,9 +7698,9 @@ $('#tab-chart').addEventListener('input',e=>{
       s.value=v||prev;chartKeepDraft();});return;}
   if(t.id==='cxBy')chartUI.byPrev=t.value;
   if(t.dataset&&(t.dataset.sup||t.dataset.supq||t.id==='cxDate'))chartSupSync();
-  if(t.id==='cxRxEnd'||t.id==='cxRxPs'||t.id==='cxPvRemind')t.dataset.auto='';
+  if(t.id==='cxRxEnd'||t.id==='cxRxPs'||t.id==='cxPvRemind'||t.id==='cxRxAwE')t.dataset.auto='';
   if(t.id==='cxPvWhy')t.dataset.auto='0';
-  if(t.id==='cxDate'||t.id==='cxRxEnd'||t.id==='cxRxPs'||t.id==='cxPvWhy')chartRxSync();
+  if(t.id==='cxDate'||t.id==='cxRxEnd'||t.id==='cxRxPs'||t.id==='cxPvWhy'||t.id==='cxRxAwS'||t.id==='cxRxAwE'||t.id==='cxRxAw4')chartRxSync();
   if(t.id==='cxTripDep'||t.id==='cxTripArr')chartTripSync();
   if(t.id==='cxDate'||String(t.id||'').startsWith('cxDev'))chartDevSync();
   if(t.closest('#cxForm'))chartKeepDraft();
@@ -7620,6 +7715,9 @@ function chartRxSync(){
   $('#cxRxStart').textContent=d;
   const per=type==='ext'||type==='pass';
   $('#cxRxPer').classList.toggle('hidden',!per);
+  {const aw=$('#cxRxAw'),s=$('#cxRxAwS'),e=$('#cxRxAwE');   /* ⏱ 순응 판정 칸은 ✅ 순응 통과 처방에서만 · 종료일은 시작일 + 29일로 따라감 */
+    if(aw)aw.classList.toggle('hidden',type!=='pass');
+    if(s&&e&&isYmd(s.value)&&(!e.value||e.dataset.auto==='1')){e.value=addDays(s.value,29);e.dataset.auto='1';}}
   /* 💵 개인사용 전환: 압력 · 기간 칸 대신 사유와 알릴 날. 위 날짜 = 개인사용 시작일 */
   {const pv=type==='priv',a=$('#cxRxPrRow'),b=$('#cxRxPv');if(a)a.classList.toggle('hidden',pv);if(b)b.classList.toggle('hidden',!pv);
     if(pv){const w=$('#cxPvWhy'),rm=$('#cxPvRemind'),ae=adaptEndOf(p),preP=!p.passDate||d<p.passDate;
@@ -7640,7 +7738,11 @@ function chartRxSync(){
   $('#cxRxTo').placeholder=per?'바뀌었으면 (예: 4-7)':'바뀐 압력 (예: 4-7)';
   const pre=!p.passDate||d<p.passDate;
   if(type==='pass'){const ins=insOf(p),R=x=>Math.round(x*100)+'%',dt=x=>x?esc(x.slice(5)):'?';
-    const lm=(p.adaptWinStart||p.adaptDays4h!=null||p.adaptJudge)?`<br><span style="color:var(--muted)">LMTS 순응중 관리: ${p.adaptWinStart?`연속 30일 ${dt(p.adaptWinStart)} ~ ${dt(p.adaptWinEnd||addDays(p.adaptWinStart,29))}`:''}${p.adaptDays4h!=null?` · 4시간 이상 ${esc(String(p.adaptDays4h))}일`:''}${p.adaptJudge?` · 판정 ${dt(p.adaptJudge)}`:''}</span>`:'';
+    const awN=awRead(($('#cxRxAwS')||{}).value,($('#cxRxAwE')||{}).value,($('#cxRxAw4')||{}).value);
+    const lm=`<br><b>순응 판정</b> 칸에는 통과 판정에 쓰인 <b>연속 30일 사용기간</b>과 그 가운데 <b>4시간 이상 쓴 날수</b>를 넣으세요(순응 통과용 사용 보고서 · LMTS 순응중 관리의 통과시작일 · 통과종료일 · 4시간사용일). <b>통과 뒤 첫 청구 때 공단 화면에 넣는 값</b>이라, 없으면 그 청구를 넣을 수 없습니다.`
+      +((p.adaptWinStart||p.adaptDays4h!=null)?` <span style="color:var(--muted)">지금 들어 있는 값: ${p.adaptWinStart?`${dt(p.adaptWinStart)} ~ ${dt(p.adaptWinEnd||addDays(p.adaptWinStart,29))}`:'기간 없음'} · ${p.adaptDays4h!=null?esc(String(p.adaptDays4h))+'일':'일수 없음'} — 맞는지 확인하세요.</span>`:'')
+      +(p.adaptJudge?` <span style="color:var(--muted)">LMTS 순응판정일 ${dt(p.adaptJudge)}.</span>`:'')
+      +((awN&&!awN.err)?awWarns(awN,p,d).map(x=>`<br><span style="color:#b45309">⚠️ ${esc(x)}</span>`).join(''):(awN&&awN.err)?`<br><span style="color:#b45309">⚠️ ${esc(awN.err)}</span>`:'');
     $('#cxRxHint').innerHTML=(p.passDate&&!p.passDateEst&&d!==p.passDate)
       ?`<span style="color:var(--red)">⚠️ 이미 순응통과일이 ${esc(p.passDate)} 입니다 — 그 뒤 처방전이면 📋 처방 기간 연장을 고르세요.</span>`
       :`순응 통과 뒤 받은 <b>첫 처방전</b>입니다. 위 날짜(${esc(d)})가 <b>순응통과일</b>이 되어 그날부터 본인부담 ${R(ins.pre)} → <b>${R(ins.post)}</b>${p.passDateEst?` (지금 ${esc(p.passDate)}은 추정값 → 이 날짜로 확정)`:''}. 순응기간 처방(${esc(p.rxStart||'?')} ~ ${esc(p.rxEnd||'?')})은 처방 이력으로 남깁니다. 압력도 바뀌었으면 함께 넣으세요.${lm}`;
@@ -10790,8 +10892,52 @@ window.__selftest=function(){
     const A2=A.map(r=>r.slice());A2[1][7]=3;A2[2][8]='처음보는말';const cv2=lmtsMonthlyV2(A2,Hn);
     if(V(8,'개인부담율')===1&&V(8,'통과여부')==='N'&&V(8,'품목규격')===''&&cv2.warn.length===1&&/Z00001/.test(cv2.warn[0])&&cv2.unknown.join()==='처음보는말'&&cv2.aoa[2][cv2.h.indexOf('처방유형')]==='')ok20++;else console.warn('FAIL20-5',cv.aoa[8],cv2.warn,cv2.unknown);
   }
+  /* ⏱ 순응 판정 값(v2026.12.04.3): 읽기 · ✅ 순응 통과 처방과 같이 저장 · 비우면 알림(할 일 · 빠진 것 · 내보내기에서 뺌) · 되돌리기 · 경고 · 오래전 통과 환자는 묻지 않음 */
+  let ok22=0;
+  {
+    const saved=state;
+    try{
+      const mk=o=>({name:'시험'+o.id,mgmtCode:'W'+o.id,rrn:'6001011000001',phone:'01000000000',docName:'가의사',docLicense:'12345',branch:'창원중부지사',device:'자동형',payMethod:'cash',model:'프리즈마 SMART',mfgYm:'2025-03',sn:'SN-'+o.id,pressure:'4-20',
+        rentStart:'2026-08-10',rxStart:'2026-08-10',rxEnd:'2026-11-07',...o});
+      state={settings:{prices,labs:{chart:true,claimx:true},users:[],rule2h:{enabled:false},claim:{sickCode:'G4730',sickName:'수면무호흡',hospCode:'38000001',hospName:'가의원',specialty:'이비인후과'},supplier:{name:'주식회사 숨길',regno:'1234567890'}},months:{},notes:[],hist:[],devices:[],devLogs:[],
+        patients:[mk({id:'A'}),mk({id:'B'}),mk({id:'C'}),mk({id:'O',rentStart:'2025-01-10',passDate:'2025-03-20',rxStart:'2025-03-20',rxEnd:'2027-03-19'})]};
+      const [A,B,C,O]=state.patients,T='2026-12-04';
+      const ap=n=>({taxApprove:'20261130'+String(n).padStart(16,'0'),taxDate:'2026-11-30',cashApprove:'W'+String(n).padStart(8,'0'),cashDate:'2026-11-30'});
+      const passF=(aw)=>({date:'2026-11-03',rx:{type:'pass',to:'',end:'2027-05-02',...aw}});
+      /* 1: 읽기 — 셋 다 비면 null · 종료일을 비우면 시작 + 29일 · 틀리면 오류 */
+      const r0=awRead('','',''),r1=awRead('2026-10-04','','25'),r2=awRead('2026-10-04','2026-11-02','x'),r3=awRead('','','25'),r4=awRead('2026-10-04','2026-10-10','25');
+      if(r0===null&&r1&&r1.e==='2026-11-02'&&r1.d4===25&&r2.err&&r3.err&&r4.err)ok22++;else console.warn('FAIL22-1',r0,r1,r2,r3,r4);
+      /* 2: 되돌리기 — 이 기록이 적은 값만 지우고, 그 뒤에 따로 바뀐 값은 그대로 */
+      const prevOf=q=>({pressure:q.pressure||'',rxStart:q.rxStart||null,rxEnd:q.rxEnd||null,passDate:q.passDate||null,passDateEst:!!q.passDateEst,aw:{s:q.adaptWinStart||null,e:q.adaptWinEnd||null,d4:q.adaptDays4h??null}});
+      const pvC=prevOf(C),plC=rxPlan(C,passF({awS:'2026-10-04',awE:'',aw4:'25'}));if(!plC.err)rxApply(C,plC.ops);
+      const nC={id:'n22',pid:'C',date:'2026-11-03',kind:'rx',rx:{...plC.rx,prev:pvC}};
+      const setC=C.adaptWinStart==='2026-10-04'&&C.adaptDays4h===25&&C.passDate==='2026-11-03';
+      C.adaptDays4h=26;const rvK=rxRevertPlan(C,nC);C.adaptDays4h=25;
+      const rvC=rxRevertPlan(C,nC);if(!rvC.err)rxRevertApply(C,rvC.ops);
+      if(setC&&!rvK.err&&!rvK.ops.aw&&rvK.lines.some(x=>/따로 바뀌어/.test(x))&&!rvC.err&&rvC.ops.aw&&!C.passDate&&awMissing(C)&&C.adaptDays4h==null&&C.rxEnd==='2026-11-07')ok22++;else console.warn('FAIL22-2',plC,rvK,rvC,C);
+      /* 3: ✅ 순응 통과 처방과 같이 — 환자 정보에 들어가고 기록 줄에 보임 */
+      const plA=rxPlan(A,passF({awS:'2026-10-04',awE:'',aw4:'25'}));if(!plA.err)rxApply(A,plA.ops);
+      if(!plA.err&&plA.ops.aw&&A.passDate==='2026-11-03'&&A.adaptWinStart==='2026-10-04'&&A.adaptWinEnd==='2026-11-02'&&A.adaptDays4h===25&&plA.lines.some(x=>/순응 판정: 연속 30일 2026-10-04 ~ 2026-11-02 · 4시간 이상 25일/.test(x))
+        &&!plA.lines.some(x=>/⚠️/.test(x))&&/10-04 ~ 11-02 중 4시간 이상 25일/.test(rxNoteLine(plA.rx,A)))ok22++;else console.warn('FAIL22-3',plA,A);
+      /* 4: 비우면 저장은 되고 알림 — 할 일 · 빠진 것 · 내보내기에서 그 건만 뺌(값이 있는 환자는 그 값이 나감) */
+      const plB=rxPlan(B,passF({awS:'',awE:'',aw4:''}));if(!plB.err)rxApply(B,plB.ops);
+      state.months['2026-11']={A:{...ap(1),seg2:ap(2)},B:{...ap(3),seg2:ap(4)}};
+      const X=claimxBuild('2026-11'),xA=X.out.filter(x=>x.p.id==='A'),xB=X.out.filter(x=>x.p.id==='B'),hB=X.hold.filter(x=>x.p.id==='B');
+      const rowB={p:B,ov:getOv('2026-11','B'),c:calcPatientMonth(B,'2026-11',getOv('2026-11','B'))},rowA={p:A,ov:getOv('2026-11','A'),c:calcPatientMonth(A,'2026-11',getOv('2026-11','A'))};
+      if(!plB.err&&!plB.ops.aw&&B.passDate==='2026-11-03'&&plB.lines.some(x=>/순응 판정 값.*비어 있습니다/.test(x))&&xA.length===2&&xA[1].v['연이은30일시작']==='2026-10-04'&&xA[1].v['연이은30일종료']==='2026-11-02'&&xA[1].v['4시간이상사용일수']===25
+        &&xB.length===1&&hB.length===1&&hB[0].u.s==='2026-11-03'&&hB[0].why.some(x=>/순응 판정 값/.test(x))&&todoOf(rowB).miss.some(x=>/순응 판정 값/.test(x))&&!todoOf(rowA).miss.some(x=>/순응 판정 값/.test(x)))ok22++;else console.warn('FAIL22-4',plB,X,todoOf(rowB));
+      /* 5: 할 일 — 값이 빈 최근 통과 환자만 · 오래전 통과 · 값이 있는 환자 · 그 청구를 낸 뒤에는 묻지 않음 */
+      const t1=awTodoOn(B,T),t2=awTodoOn(A,T),t3=awTodoOn(O,T),td=chartTodos(B,[],T).some(t=>t.kind==='aw');
+      state.months['2026-11'].B.seg2.claimed='2026-12-05';const t4=awTodoOn(B,T),m4=todoOf({p:B,ov:getOv('2026-11','B'),c:calcPatientMonth(B,'2026-11',getOv('2026-11','B'))}).miss.some(x=>/순응 판정 값/.test(x));
+      if(t1&&!t2&&!t3&&td&&!t4&&!m4)ok22++;else console.warn('FAIL22-5',t1,t2,t3,td,t4,m4);
+      /* 6: 경고(막지 않음) — 21일 미만 · 30일이 아닌 기간 · 처방전 날짜보다 뒤에 끝남 · 바른 값은 없음 */
+      const w=(s,e,d)=>awWarns({s,e,d4:d},A,'2026-11-03');
+      if(w('2026-10-04','2026-11-02',20).some(x=>/21일/.test(x))&&w('2026-10-04','2026-10-25',20).some(x=>/보통 30일/.test(x))&&w('2026-10-10','2026-11-08',25).some(x=>/뒤에 끝납니다/.test(x))&&w('2026-10-04','2026-11-02',25).length===0)ok22++;else console.warn('FAIL22-6');
+    }catch(e){console.warn('FAIL22-x',e);}
+    finally{state=saved;}
+  }
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 문자 ${ok15}/13`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/6 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };
