@@ -986,7 +986,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.15';
+const APP_VERSION='2026.12.05.16';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -3044,19 +3044,21 @@ function maskAsk(p,ym){
 /* ═══ 📄 표준계약서의 계약기간 — 끝나서 새로 쓴 계약서 (v2026.12.05.14 — 사용자 2026-12-05 "처방전 갱신이나 압력변경인 경우는 표준 계약서를 안냄.
    계약기간 끝날때 되서 새로 쓰는경우에는 표준 계약서 다시 내야 하고" · 계약기간은 "5년 써요")
    표준계약서를 공단에 내는 때: 계약한 달 · 순응 통과 뒤 첫 청구(순응 후 새로 쓴 것) · 기기 교체로 다시 쓴 때 · **계약기간이 끝나 새로 쓴 때**. 처방전 갱신 · 압력 변경에는 내지 않는다.
-   지금 계약서(순응 후): 시작 = 마지막으로 새로 쓴 날(p.ctRenews[].date), 없으면 순응통과일 · 끝 = 적어 둔 종료일, 없으면 시작 + n년 − 1일(설정 contractYears · 처음 값 5).
-   순응 전 · 통과일이 어림값인 환자는 다루지 않는다(순응중 계약서는 순응기간짜리다).
+   계약기간(v2026.12.05.16 — 사용자 2026-12-05 "표준계약서 순응후에 새로 적으면 종료일은 기존 계약서랑 보통 같이가"): **처음 계약일(계약시작일)부터 n년**(설정 contractYears · 처음 값 5).
+   순응 통과 · 기기 교체로 계약서를 다시 써도 **종료일은 그대로**다(시작일만 그날). 계약기간이 끝나 새로 쓴 날(p.ctRenews[].date)부터 다시 n년을 센다.
+   끝 = 적어 둔 종료일(처음 계약서 p.ctEnd · 새로 쓴 것 ctRenews[].end), 없으면 센 날 + n년 − 1일. 계약시작일이 없거나 어림값이면 다루지 않는다.
+   (v2026.12.05.14 · .15 는 순응통과일부터 셌다 — 틀린 풀이였다.)
    공단 화면의 업체계약기간(엑셀 `업체계약기간시작/종료`)은 이것과 따로다 — 처방기간을 따른다(자동입력 쪽 실제 화면 22건 · 사용자 확인). 여기서 바꾸지 않는다.
    p.ctRenews=[{date 새 계약서의 계약 날짜(계약기간 시작일),end? 다르게 쓴 종료일,at}] · p.ctEnd = 순응 후 처음 계약서의 종료일을 다르게 썼을 때만 ═══ */
 const ctYears=()=>{const n=Number((state&&state.settings&&state.settings.contractYears)||5);return (Number.isFinite(n)&&n>=1&&n<=20)?Math.round(n):5;};
 const ctEndDefault=start=>{const d=pd(start);d.setFullYear(d.getFullYear()+ctYears());d.setDate(d.getDate()-1);return fd(d);};
 const ctRenewsOf=p=>(Array.isArray(p&&p.ctRenews)?p.ctRenews.filter(x=>x&&isYmd(x.date)):[]).slice().sort((a,b)=>a.date<b.date?-1:1);
 function ctNow(p){
-  if(!p||!isYmd(p.passDate)||p.passDateEst)return null;
-  const rn=ctRenewsOf(p).filter(x=>x.date>p.passDate),last=rn[rn.length-1]||null;
-  const start=last?last.date:p.passDate;
+  if(!p||!isYmd(p.rentStart)||p.rentStartEst)return null;
+  const rn=ctRenewsOf(p).filter(x=>x.date>p.rentStart),last=rn[rn.length-1]||null;
+  const start=last?last.date:p.rentStart;   /* 계약기간을 세기 시작한 날 — 처음 계약일, 또는 계약기간이 끝나 새로 쓴 날 */
   const end=last?(isYmd(last.end)&&last.end>last.date?last.end:ctEndDefault(start)):((isYmd(p.ctEnd)&&p.ctEnd>start)?p.ctEnd:ctEndDefault(start));
-  return {start,end,src:last?'renew':'pass'};
+  return {start,end,src:last?'renew':'first'};
 }
 /* 그 구간에 '계약기간이 끝나 새로 쓴 계약서'의 계약 날짜가 드는가 — 그 청구에 계약서를 낸다 */
 const ctRenewIn=(p,s,e)=>ctRenewsOf(p).find(x=>s&&e&&x.date>=s&&x.date<=e)||null;
@@ -3070,12 +3072,13 @@ function ctDialog(p0){
       const cn=ctNow(p),rn=ctRenewsOf(p),left=cn?diffDays(today,cn.end):null;
       $('#dlgHost').innerHTML=`<div class="modalBack" id="ctBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:600px;max-width:96vw">
         <h3>📄 표준계약서 — ${esc(p.name)}${p.mgmtCode?` <span class="hint" style="font-weight:400">${esc(p.mgmtCode)}</span>`:''}</h3>
-        ${!cn?`<div class="hint" style="line-height:1.7">${p.passDate?'순응통과일이 어림값이라 계약기간을 셀 수 없습니다 — 먼저 순응통과일을 확정해 주세요.':'아직 순응 통과 전입니다 — 순응 후 새로 쓴 계약서부터 계약기간(' + ctYears() + '년)을 셉니다.'}</div>`
+        ${!cn?`<div class="hint" style="line-height:1.7">계약시작일이 없거나 어림값이라 계약기간을 셀 수 없습니다 — 먼저 환자 정보의 계약시작일을 확인해 주세요.</div>`
         :`<div class="hint" style="margin-bottom:10px;line-height:1.7">표준계약서를 공단에 내는 때: 계약한 달 · 순응 통과 뒤 첫 청구 · 기기 교체로 다시 쓴 때 · <b>계약기간이 끝나 새로 쓴 때</b>.<br>처방전 갱신 · 압력 변경에는 내지 않습니다. 새로 쓴 날을 적으면 <b>그 달 청구에 계약서를 내라고 서류보관함에 알립니다.</b></div>
         <div style="padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;line-height:1.8;font-size:.86rem">
-          <b>지금 계약서</b> — 계약기간 <b>${esc(cn.start)} ~ ${esc(cn.end)}</b> <span class="hint">(${cn.src==='pass'?'순응 후 새로 쓴 계약서':'계약기간이 끝나 새로 쓴 계약서'})</span>
+          <b>지금 계약기간</b> — <b>${esc(cn.start)} ~ ${esc(cn.end)}</b> <span class="hint">(${cn.src==='first'?'처음 계약일부터':'계약기간이 끝나 새로 쓴 날부터'} ${ctYears()}년)</span>
           ${left<0?`<span class="badge warn">끝난 지 ${-left}일</span>`:left<=60?`<span class="badge warn">D-${left}</span>`:`<span class="hint">· ${left}일 남음</span>`}
-          ${cn.src==='pass'?`<div class="cx-frow" style="margin:4px 0 0"><label style="min-width:9.5rem;font-weight:500">종료일을 다르게 썼으면</label><input type="date" id="ctBaseEnd" value="${esc(cn.end)}" style="width:9.5rem"><button class="btn sm" id="ctBaseSave">고치기</button></div>`:''}
+          <div class="hint" style="line-height:1.6">순응 통과 · 기기 교체로 계약서를 다시 써도 <b>종료일은 그대로</b>입니다(시작일만 그날).</div>
+          ${cn.src==='first'?`<div class="cx-frow" style="margin:4px 0 0"><label style="min-width:9.5rem;font-weight:500">종료일을 다르게 썼으면</label><input type="date" id="ctBaseEnd" value="${esc(cn.end)}" style="width:9.5rem"><button class="btn sm" id="ctBaseSave">고치기</button></div>`:''}
         </div>
         ${rn.length?`<div style="margin-top:10px;font-size:.86rem"><b>새로 쓴 계약서</b>${rn.map(x=>`<div class="cx-frow" style="margin:3px 0"><span>📄 ${esc(x.date)} ~ ${esc(isYmd(x.end)&&x.end>x.date?x.end:ctEndDefault(x.date))}</span><button class="btn sm danger" data-ctdel="${esc(x.date)}">지우기</button></div>`).join('')}</div>`:''}
         <div style="margin-top:12px;font-size:.86rem"><b>계약기간이 끝나 새로 썼으면</b>
@@ -3094,7 +3097,8 @@ function ctDialog(p0){
         const q=P();if(!q)return done();
         const d=sE.value,e=eE.value;
         if(!isYmd(d))return draw('새 계약서의 계약 날짜를 넣어 주세요.');
-        if(d<=q.passDate)return draw(`계약 날짜가 순응통과일(${q.passDate})보다 뒤여야 합니다 — 순응 후 새로 쓴 계약서는 위의 '지금 계약서'입니다.`);
+        if(d<=q.rentStart)return draw(`계약 날짜가 계약시작일(${q.rentStart})보다 뒤여야 합니다.`);
+        {const c0=ctNow(q);if(c0&&d<addDays(c0.end,-180))return draw(`지금 계약기간이 ${c0.end}까지입니다 — 계약기간이 끝나 새로 쓴 계약서만 여기에 적습니다.\n순응 통과 · 기기 교체로 다시 쓴 계약서는 적지 않아도 됩니다(종료일이 그대로이고, 차트가 이미 알고 있습니다).`);}
         if(e&&(!isYmd(e)||e<=d))return draw('종료일이 계약 날짜보다 뒤여야 합니다.');
         if(ctRenewsOf(q).some(x=>x.date===d))return draw(`${d}에 이미 적은 계약서가 있습니다.`);
         q.ctRenews=[...ctRenewsOf(q),{date:d,...((e&&e!==ctEndDefault(d))?{end:e}:null),at:today}].sort((a,b)=>a.date<b.date?-1:1);
@@ -3102,8 +3106,8 @@ function ctDialog(p0){
       if($('#ctBaseSave'))$('#ctBaseSave').onclick=()=>{
         const q=P();if(!q)return done();
         const e=$('#ctBaseEnd').value;
-        if(!isYmd(e)||e<=q.passDate)return draw('종료일이 순응통과일보다 뒤여야 합니다.');
-        if(e===ctEndDefault(q.passDate))delete q.ctEnd;else q.ctEnd=e;
+        if(!isYmd(e)||e<=q.rentStart)return draw('종료일이 계약시작일보다 뒤여야 합니다.');
+        if(e===ctEndDefault(q.rentStart))delete q.ctEnd;else q.ctEnd=e;
         save();draw('');};
       document.querySelectorAll('#ctBack [data-ctdel]').forEach(b=>{b.onclick=()=>{
         const q=P();if(!q)return done();
@@ -6825,6 +6829,7 @@ function docsPayload(p,opt){
   if(post){
     const rs=opt.rxDate||((p.rxStart&&p.passDate&&p.rxStart>=p.passDate)?p.rxStart:(p.passDate||p.rxStart||''));
     d.contractStart=rs;
+    {const cn=ctNow(p);if(cn&&rs&&cn.end>rs)d.contractEnd=cn.end;}   /* 순응 후 새로 쓰는 표준계약서의 종료일 = 기존 계약서의 종료일 그대로(v2026.12.05.16 — 사용자 "종료일은 기존 계약서랑 보통 같이가"). 처방기간은 따로 */
     if(!opt.rxDate&&p.rxEnd&&rs&&p.rxEnd>rs)d.rxEnd=p.rxEnd;
     d.awStart=p.adaptWinStart||'';d.awEnd=p.adaptWinEnd||'';d.awDays=p.adaptDays4h!=null?String(p.adaptDays4h):'';
   }else{
@@ -6849,6 +6854,7 @@ function docsPayload(p,opt){
     const rx=rxPeriodFor(p,{phase:post?'post':'pre'});
     d.contractStart=opt.swap.ctStart||opt.swap.date||fd(new Date());d.docDate=opt.swap.ctDate||opt.swap.ctStart||opt.swap.date||fd(new Date());
     if(rx.s)d.rxStart=rx.s;if(rx.e&&rx.e>=d.contractStart){d.rxEnd=rx.e;d.contractEnd=rx.e;}
+    {const cn=ctNow(p);if(cn&&cn.end>=d.contractStart)d.contractEnd=cn.end;}   /* 계약서의 종료일은 기존 계약서 그대로(v2026.12.05.16) — 계약기간을 셀 수 없으면 전처럼 처방기간의 끝 */
     if(opt.swap.sn)d.sn=opt.swap.sn;
     d.__pages=[6];
   }
@@ -8098,9 +8104,9 @@ function autoEditOpen(pid,kind,key){
 function chartAutoItems(p){
   const it=[],M=ym=>Number(ym.slice(5));
   if(p.rentStart)it.push({date:p.rentStart,f:'rx',lab:'계약',ed:'rent',txt:`🤝 계약 시작 · ${p.device||''}${p.model?' '+p.model:''}${p.sn?` · S/N ${p.sn}`:''}${(p.rxStart===p.rentStart||!p.rxStart)&&p.rxEnd&&!p.passDate?` · 처방 ~ ${p.rxEnd.slice(2)}`:''}`});
-  {const cn=ctNow(p);   /* 📄 표준계약서(순응 후)의 계약기간 — [✏️ 고치기]로 계약기간 창 */
-    if(cn)it.push({date:p.passDate,f:'rx',lab:'계약',ed:'ctr',key:'base',txt:`📄 표준계약서(순응 후) 계약기간 ${p.passDate.slice(2)} ~ ${((isYmd(p.ctEnd)&&p.ctEnd>p.passDate)?p.ctEnd:ctEndDefault(p.passDate)).slice(2)}`});
-    for(const x of ctRenewsOf(p).filter(z=>cn&&z.date>p.passDate))it.push({date:x.date,f:'rx',lab:'계약',ed:'ctr',key:x.date,txt:`📄 표준계약서 새로 씀(계약기간 만료) — ${x.date.slice(2)} ~ ${((isYmd(x.end)&&x.end>x.date)?x.end:ctEndDefault(x.date)).slice(2)} · 그 달 청구에 계약서를 냄`});}
+  {const cn=ctNow(p);   /* 📄 표준계약서의 계약기간(처음 계약일부터) — [✏️ 고치기]로 계약기간 창 */
+    if(cn)it.push({date:p.rentStart,f:'rx',lab:'계약',ed:'ctr',key:'base',txt:`📄 표준계약서 계약기간 ${p.rentStart.slice(2)} ~ ${((isYmd(p.ctEnd)&&p.ctEnd>p.rentStart)?p.ctEnd:ctEndDefault(p.rentStart)).slice(2)} (${ctYears()}년 · 순응 후 다시 써도 종료일은 그대로)`});
+    for(const x of ctRenewsOf(p).filter(z=>cn&&z.date>p.rentStart))it.push({date:x.date,f:'rx',lab:'계약',ed:'ctr',key:x.date,txt:`📄 표준계약서 새로 씀(계약기간 만료) — ${x.date.slice(2)} ~ ${((isYmd(x.end)&&x.end>x.date)?x.end:ctEndDefault(x.date)).slice(2)} · 그 달 청구에 계약서를 냄`});}
   if(p.rentEnd)it.push({date:p.rentEnd,f:'rx',lab:'계약',ed:'rentEnd',txt:'📦 계약 종료 (반납·해지)'});
   if(p.passDate&&!rxNoteOn(p.id,p.passDate,'pass'))it.push({date:p.passDate,f:'rx',lab:'순응',ed:'pass',txt:`✅ 순응 통과 — 본인부담 ${Math.round(insOf(p).post*100)}% 시작${p.adaptDays4h!=null?` · 연속 30일 중 4시간 이상 ${p.adaptDays4h}일`:''}${p.passDateEst?' (날짜 추정)':''}`});
   if(p.rxStart&&p.rxStart!==p.rentStart&&!rxNoteOn(p.id,p.rxStart,'ext')&&!rxNoteOn(p.id,p.rxStart,'pass'))it.push({date:p.rxStart,f:'rx',lab:'처방',ed:'rxper',txt:`📋 ${p.passDate&&p.rxStart>=p.passDate?'순응 후 ':''}처방 ${p.rxStart.slice(2)} ~ ${p.rxEnd?p.rxEnd.slice(2):'?'}`});
@@ -12065,7 +12071,7 @@ window.__selftest=function(){
       /* 7: 자동 줄에 고칠 자리 표시 — 계약 · 순응 · 처방 · 재처방 · 해외 줄에만, 청구 · 변경 줄에는 없음 */
       Ss.rxChanges=[{date:'2026-11-10',from:'4-20',to:'6-12'}];state.months['2026-11'].V={trips:[{dep:'2026-11-05',arr:'2026-11-12'}],claimed:'2026-12-01'};Ee.rentEnd='2026-11-30';
       const eds=q=>chartAutoItems(q).filter(x=>x.ed).map(x=>x.ed+(x.key?':'+x.key:'')).sort().join(' '),noEd=chartAutoItems(Vv).filter(x=>!x.ed).map(x=>x.lab);
-      if(eds(Ss)==='ctr:base pass rent rxc:2026-11-10 rxper'&&eds(Ee)==='ctr:base pass rent rentEnd rxper'&&eds(Vv)==='ctr:base pass rent rxper trip:2026-11-05|2026-11-12'&&noEd.includes('청구')&&eds(Rr)==='rent')ok24++;else console.warn('FAIL24-7',eds(Ss),eds(Ee),eds(Vv),noEd,eds(Rr));
+      if(eds(Ss)==='ctr:base pass rent rxc:2026-11-10 rxper'&&eds(Ee)==='ctr:base pass rent rentEnd rxper'&&eds(Vv)==='ctr:base pass rent rxper trip:2026-11-05|2026-11-12'&&noEd.includes('청구')&&eds(Rr)==='ctr:base rent')ok24++;else console.warn('FAIL24-7',eds(Ss),eds(Ee),eds(Vv),noEd,eds(Rr));
     }catch(e){console.warn('FAIL24-x',e);}
     finally{state=saved;}
   }
@@ -12266,19 +12272,21 @@ window.__selftest=function(){
       state={settings:{prices,labs:{docbox:true},users:[],rule2h:{enabled:false},contractYears:5},months:{},notes:[],hist:[],devices:[],devLogs:[],
         patients:[mk({id:'A'}),mk({id:'B',ctRenews:[{date:'2026-11-12',at:'2026-11-12'}]}),mk({id:'N',rentStart:'2026-10-01',passDate:null,rxStart:'2026-10-01',rxEnd:'2026-12-29'}),mk({id:'E',passDateEst:true}),mk({id:'C',ctEnd:'2026-12-31'}),mk({id:'R',rentEnd:'2026-06-30'})]};
       const [A,B,N,E,C,R]=state.patients,T='2026-11-20',td=q=>chartTodos(q,[],T).filter(t=>t.kind==='ct');
-      /* 1: 지금 계약서 — 순응통과일부터 5년(끝 = 5년 뒤 전날) · 새로 쓴 날이 있으면 그날부터 · 통과 전 · 통과일이 어림값이면 없음 · 종료일을 다르게 쓴 것 */
+      /* 1: 계약기간 — 처음 계약일부터 5년(끝 = 5년 뒤 전날 · 순응 통과로 다시 써도 그대로) · 새로 쓴 날이 있으면 그날부터 · 계약시작일이 없거나 어림값이면 없음 · 종료일을 다르게 쓴 것
+            · 서류 앱에 보내는 순응 후 계약서의 종료일 = 기존 계약서의 종료일(이미 끝난 계약기간이면 보내지 않는다) · 순응 전 서류에는 보내지 않는다 */
       const a=ctNow(A),b=ctNow(B),c=ctNow(C);
-      if(a&&a.start==='2021-11-12'&&a.end==='2026-11-11'&&a.src==='pass'&&b&&b.start==='2026-11-12'&&b.end==='2031-11-11'&&b.src==='renew'&&ctNow(N)===null&&ctNow(E)===null&&c.end==='2026-12-31'&&ctEndDefault('2024-02-29')==='2029-02-28')ok31++;else console.warn('FAIL31-1',a,b,c,ctEndDefault('2024-02-29'));
-      /* 2: 할 일 — 끝났거나 60일 안이면 알림 · 새로 쓴 날을 적으면 사라짐 · 통과 전 · 반납한 환자는 알리지 않음 */
+      if(a&&a.start==='2021-08-20'&&a.end==='2026-08-19'&&a.src==='first'&&b&&b.start==='2026-11-12'&&b.end==='2031-11-11'&&b.src==='renew'&&ctNow(N).end==='2031-09-30'&&ctNow(E).end==='2026-08-19'&&ctNow(mk({id:'X',rentStartEst:true}))===null&&ctNow(mk({id:'Y',rentStart:null}))===null&&c.end==='2026-12-31'&&ctEndDefault('2024-02-29')==='2029-02-28'
+        &&docsPayload(A,{phase:'post',rxDate:'2026-11-12'}).contractEnd==='2026-08-19'===false&&docsPayload(N,{phase:'post',rxDate:'2026-12-20'}).contractEnd==='2031-09-30'&&docsPayload(N,{phase:'pre'}).contractEnd===undefined)ok31++;else console.warn('FAIL31-1',a,b,c,ctEndDefault('2024-02-29'));
+      /* 2: 할 일 — 끝났거나 60일 안이면 알림 · 새로 쓴 날을 적으면 사라짐 · 계약한 지 얼마 안 된 환자 · 반납한 환자는 알리지 않음 */
       const ta=td(A),tc=td(C);
-      if(ta.length===1&&/끝남/.test(ta[0].text)&&/9일 지남/.test(ta[0].text)&&td(B).length===0&&td(N).length===0&&td(E).length===0&&td(R).length===0&&tc.length===1&&/D-41/.test(tc[0].text))ok31++;else console.warn('FAIL31-2',ta,tc,td(B),td(R));
+      if(ta.length===1&&/끝남/.test(ta[0].text)&&/93일 지남/.test(ta[0].text)&&td(B).length===0&&td(N).length===0&&td(E).length===1&&td(R).length===0&&tc.length===1&&/D-41/.test(tc[0].text))ok31++;else console.warn('FAIL31-2',ta,tc,td(B),td(R));
       /* 3: 서류보관함에 알림 — 새로 쓴 계약서의 계약 날짜가 든 달의 청구에만 ct=1 · 그 앞 · 뒤 달과 새로 쓰지 않은 환자는 0(처방전 갱신 · 압력 변경에는 내지 않는다) */
       const U=(q,ym)=>calcPatientMonth(q,ym,getOv(ym,q.id)).units,H=(q,ym)=>docboxClaimHints(q,U(q,ym)[0],ym);
       const P2=mk({id:'P2',rxChanges:[{date:'2026-11-10',from:'4-20',to:'6-12'}],rxRenews:[{date:'2026-06-01',end:'2027-05-31',pS:'2025-06-01',pE:'2026-05-31'}]});state.patients.push(P2);
       if(H(B,'2026-11').ct==='1'&&H(B,'2026-11').dv==='0'&&H(B,'2026-11').cts==='2026-11-12'&&docboxHintQuery(H(B,'2026-11')).includes('&cts=2026-11-12')&&!H(B,'2026-10').cts&&!H(A,'2026-11').cts&&docboxClaimList('2026-11').claims.find(x=>x.i==='B').cts==='2026-11-12'&&H(B,'2026-10').ct==='0'&&H(B,'2026-12').ct==='0'&&H(A,'2026-11').ct==='0'&&U(P2,'2026-11').length===2&&docboxClaimHints(P2,U(P2,'2026-11')[1],'2026-11').ct==='0'&&H(P2,'2026-06').ct==='0'&&!!ctRenewIn(B,'2026-11-01','2026-11-30')&&!ctRenewIn(B,'2026-12-01','2026-12-31'))ok31++;else console.warn('FAIL31-3',H(B,'2026-11'),H(B,'2026-10'),H(A,'2026-11'),H(P2,'2026-06'));
       /* 4: 계약기간(년)을 설정에서 바꾸면 그대로 따른다 · 이상한 값은 5년 */
       state.settings.contractYears=3;const a3=ctNow(A).end;state.settings.contractYears='x';const ax=ctNow(A).end;state.settings.contractYears=5;
-      if(a3==='2024-11-11'&&ax==='2026-11-11'&&ctYears()===5)ok31++;else console.warn('FAIL31-4',a3,ax);
+      if(a3==='2024-08-19'&&ax==='2026-08-19'&&ctYears()===5)ok31++;else console.warn('FAIL31-4',a3,ax);
     }catch(e){console.warn('FAIL31-x',e);}
     finally{state=saved;}
   }
