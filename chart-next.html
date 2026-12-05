@@ -981,7 +981,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.9';
+const APP_VERSION='2026.12.05.10';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -2175,6 +2175,11 @@ $('#monthTable').addEventListener('click',e=>{
   if(da){const m=Number(da.dataset.m),id=da.dataset.id;
     if(!Number.isInteger(m)||m<0||m>1440)return;
     {const q=state.patients.find(x=>x.id===id),ck=q?avgEditCheck(curYM(),q,m):{ok:true};if(!ck.ok){showMsg('⏱ 평균 사용시간',ck.msg);return;}}
+    if(da.dataset.chk){   /* 서류보관함이 '확인 필요'로 알린 값 — 한 번 더 묻는다 */
+      const ym0=curYM();
+      confirmModal('📁 서류보관함 값 — 확인 필요',`서류보관함이 고른 사용 보고서가 확실하지 않습니다.\n(같은 달 보고서가 둘 이상이거나, 제출본을 고르지 않았거나, 용도를 확인하지 않은 보고서입니다)\n\n평균 사용시간 ${hmColon(m)} 이 이 달 청구에 낼 보고서의 값이 맞는지 보고서에서 확인하셨나요?\n평균 사용시간은 그 달 공단부담 여부(2시간 기준)를 가릅니다.`,`${hmColon(m)} 넣기`,false,'그만두기')
+        .then(ok=>{if(!ok||!state||curYM()!==ym0)return;const q=state.patients.find(x=>x.id===id),ck=q?avgEditCheck(ym0,q,m):{ok:false,msg:'환자를 찾지 못했습니다.'};if(!ck.ok){showMsg('⏱ 평균 사용시간',ck.msg);return;}setOv(ym0,id,{avgMinManual:String(m)});renderMonth();});
+      return;}
     setOv(curYM(),id,{avgMinManual:String(m)});renderMonth();return;}
   const ab=e.target.closest('button[data-act="abroad"]');
   if(ab){openAbroadPicker(ab.dataset.id);return;}
@@ -2534,7 +2539,9 @@ function docboxAvgRead(b){
   if(!ok.length)return {st:'none',from:isYmd(rs[0].from)?rs[0].from:'',to:isYmd(rs[0].to)?rs[0].to:''};
   if(new Set(ok.map(x=>Number(x.avgMin))).size>1)return {st:'many'};
   const x=ok[0];
-  return {st:'ok',avgMin:Number(x.avgMin),from:isYmd(x.from)?x.from:'',to:isYmd(x.to)?x.to:''};
+  /* check(v2026.12.05.10 — 서류보관함 0.4.7 이 줄마다 state 를 준다): 서류함이 보고서를 고르긴 했지만 사람이 볼 것(같은 달 보고서가 둘 이상 · 제출본을 고르지 않음 · 용도 미확인).
+     그 줄의 평균은 다른 보고서의 것일 수 있다 → 한 번에 넣지 않고 확인을 거친다. claim 줄은 한 청구에 늘 한 줄이라 many 로는 걸러지지 않는다 */
+  return {st:'ok',avgMin:Number(x.avgMin),from:isYmd(x.from)?x.from:'',to:isYmd(x.to)?x.to:'',...(ok.some(z=>z.state==='check')?{check:true}:null)};
 }
 const docboxAvg={ym:'',map:{},busy:false,timer:null,off:0};
 const docboxAvgOf=(ym,pid)=>(labOn('docbox')&&docboxAvg.ym===ym&&docboxAvg.map[pid])||null;
@@ -2575,7 +2582,8 @@ async function docboxAvgSync(ym,ids,force){
 function docboxAvgChip(ym,pid){
   const v=docboxAvgOf(ym,pid);if(!v||v.st!=='ok')return '';
   const per=(v.from&&v.to)?` (보고서 기간 ${v.from.slice(5)} ~ ${v.to.slice(5)})`:'';
-  return `<button class="badge tgl" data-act="dbxAvg" data-id="${esc(pid)}" data-m="${v.avgMin}" style="background:#eff6ff;color:var(--navy);margin-left:4px;white-space:nowrap" title="서류보관함이 이 달 사용 보고서에서 읽은 평균 사용시간 ${hmColon(v.avgMin)}${per} — 누르면 이 칸에 넣습니다. 보고서와 같은 값인지 확인하세요(스캔한 보고서는 틀리게 읽혔을 수 있습니다)">📁 ${hmColon(v.avgMin)}</button>`;
+  if(v.check)return `<button class="badge tgl" data-act="dbxAvg" data-chk="1" data-id="${esc(pid)}" data-m="${v.avgMin}" style="background:#fff3e0;color:#b45309;margin-left:4px;white-space:nowrap" title="서류보관함이 '확인 필요'로 알린 값입니다 ${hmColon(v.avgMin)}${per} — 같은 달 사용 보고서가 둘 이상이거나 제출본을 고르지 않은 경우라 다른 보고서의 값일 수 있습니다. 누르면 한 번 더 묻고 넣습니다">📁 ${hmColon(v.avgMin)} 확인</button>`;
+  return `<button class="badge tgl" data-act="dbxAvg" data-id="${esc(pid)}" data-m="${v.avgMin}" style="background:#eff6ff;color:var(--navy);margin-left:4px;white-space:nowrap" title=""서류보관함이 이 달 사용 보고서에서 읽은 평균 사용시간 ${hmColon(v.avgMin)}${per} — 누르면 이 칸에 넣습니다. 보고서와 같은 값인지 확인하세요(스캔한 보고서는 틀리게 읽혔을 수 있습니다)">📁 ${hmColon(v.avgMin)}</button>`;
 }
 const docboxAvgSlot=(ym,r)=>(labOn('docbox')&&avgGapOf(r))?`<span class="dbxavg" data-dbxavg="${esc(r.p.id)}">${docboxAvgChip(ym,r.p.id)}</span>`:'';
 function docboxAvgPaint(ym){
@@ -4314,6 +4322,7 @@ function avgGapDialog(ym,ids,what){
         if(lock)return `📁 서류보관함 <b>${hmColon(v.avgMin)}</b>${per}`;
         if(r.c.avgSrc==='manual')return Number(r.c.avgMin)===v.avgMin?`📁 서류보관함의 값과 같습니다 ✓${per}`
           :`<span style="color:#b45309">⚠️ 서류보관함 <b>${hmColon(v.avgMin)}</b> — 지금 넣은 값과 다릅니다</span>${per} <button class="btn sm ag-dbxuse" data-m="${v.avgMin}">서류보관함 값으로</button>`;
+        if(v.check)return `<span style="color:#b45309">⚠️ 서류보관함 <b>${hmColon(v.avgMin)}</b> — 확인 필요</span>${per}<br><span style="color:var(--muted)">같은 달 보고서가 둘 이상이거나 제출본을 고르지 않아, 다른 보고서의 값일 수 있습니다.</span><br><button class="btn sm ag-dbxopen" title="서류보관함에서 이 청구에 낼 서류(사용 보고서)를 봅니다">📁 보고서 보기</button> <button class="btn sm ag-dbxuse" data-m="${v.avgMin}" title="보고서와 같은 값인지 확인한 뒤에 누르세요">확인했음 — ${hmColon(v.avgMin)} 넣기</button>`;
         return `<button class="btn sm ag-dbxuse" data-m="${v.avgMin}" title="서류보관함이 이 달 사용 보고서에서 읽은 평균 사용시간입니다 — 보고서와 같은 값인지 확인하고 누르세요">📁 서류보관함 ${hmColon(v.avgMin)} 넣기</button>${per}`;}
       if(v.st==='none')return `📁 서류보관함의 이 달 사용 보고서에서 평균 사용시간을 읽지 못했습니다 — 보고서를 보고 넣어 주세요${again}`;
       if(v.st==='norep')return `📁 서류보관함에 이 달 사용 보고서가 아직 없습니다${again}`;
@@ -4342,7 +4351,7 @@ function avgGapDialog(ym,ids,what){
     const done=v=>{$('#dlgHost').innerHTML='';if(changed){try{renderAll();}catch(e){console.error('사용시간 확인 뒤 화면 그리기 오류',e);}}finish(v);};
     const paintFoot=()=>{const f=$('#agFoot');if(!f)return;const left=ids.map(rowOf).filter(r=>r&&avgGapOf(r)).length;
       /* 서류보관함의 값이 있는데 아직 비어 있는 환자가 둘 이상이면 한 번에 넣는 단추 */
-      const fillable=dbxOn?ids.map(rowOf).filter(r=>r&&avgGapOf(r)&&!claimedAny(r.ov)&&(docboxAvgOf(ym,r.p.id)||{}).st==='ok'):[];
+      const fillable=dbxOn?ids.map(rowOf).filter(r=>{const v=r&&docboxAvgOf(ym,r.p.id);return r&&avgGapOf(r)&&!claimedAny(r.ov)&&v&&v.st==='ok'&&!v.check;}):[];   /* '확인 필요'인 값은 한꺼번에 넣지 않는다 */
       f.innerHTML=(fillable.length>1?`<button class="btn" id="agDbxAll" style="margin-right:8px" title="서류보관함이 월 보고서에서 읽은 평균 사용시간을 빈 칸에 모두 넣습니다 — 넣은 뒤 값을 한 번 훑어보세요">📁 서류보관함 값 ${fillable.length}명 모두 넣기</button>`:'')
         +(left?`<span class="hint" style="margin-right:8px">아직 ${left}명 남음</span><button class="btn danger" id="agGo">남은 ${left}명은 그대로 두고 ${esc(what)}</button>`:`<button class="btn primary" id="agGo">${esc(what)}</button>`);
       $('#agGo').onclick=()=>done(true);
@@ -4370,6 +4379,8 @@ function avgGapDialog(ym,ids,what){
       const tr=b.closest('tr'),inp=tr.querySelector('.ag-in');if(inp){inp.value='0:00';inp.classList.remove('bad');}save(tr.dataset.id,0);});
     $('#agBody').addEventListener('click',e=>{   /* 📁 서류보관함 값 넣기 · 다시 찾기 */
       const g=e.target.closest&&e.target.closest('.ag-dbxget');if(g){for(const el of document.querySelectorAll('#agBody .ag-dbx'))if(el.querySelector('.ag-dbxget'))el.textContent='📁 서류보관함에서 찾는 중…';dbxGo(true);return;}
+      const o=e.target.closest&&e.target.closest('.ag-dbxopen');   /* 그 청구에 낼 서류(사용 보고서)를 서류보관함에서 본다 */
+      if(o){const r=rowOf(o.closest('tr').dataset.id),u=r&&r.c.units.find(x=>x.kind!=='exc'&&x.phase==='post');if(r&&u)openDocbox(r.p,{kind:docboxClaimKind(r.p,u),month:ym,hints:docboxClaimHints(r.p,u,ym)});return;}
       const b=e.target.closest&&e.target.closest('.ag-dbxuse');if(!b)return;
       const m=Number(b.dataset.m),tr=b.closest('tr'),inp=tr.querySelector('.ag-in');if(!Number.isInteger(m)||m<0||m>1440)return;
       if(inp){inp.value=hmColon(m);inp.classList.remove('bad');}save(tr.dataset.id,m);});
@@ -11923,7 +11934,8 @@ window.__selftest=function(){
     if(R(null).st==='nopatient'&&R({found:false,reports:[rp('claim',312)]}).st==='nopatient'&&R({found:true,items:[]}).st==='old'&&R({found:true,reports:[]}).st==='norep'&&R({found:true,reports:null}).st==='norep'&&R({found:true,reports:[rp('compliance',400)]}).st==='norep')ok27++;else console.warn('FAIL27-1');
     /* 2: 월 청구용 보고서의 평균 — 분으로 · 기간과 함께 · 순응 통과용 보고서의 값은 쓰지 않는다 */
     const a=R({found:true,reports:[rp('compliance',400,'2026-10-01','2026-10-30'),rp('claim',312)]});
-    if(a.st==='ok'&&a.avgMin===312&&a.from==='2026-11-01'&&a.to==='2026-11-30'&&hmColon(a.avgMin)==='5:12')ok27++;else console.warn('FAIL27-2',a);
+    const ac=R({found:true,reports:[{...rp('claim',312),state:'check'}]}),ao=R({found:true,reports:[{...rp('claim',312),state:'ok'}]});   /* 서류함이 '확인 필요'로 알린 줄 */
+    if(a.st==='ok'&&a.avgMin===312&&a.from==='2026-11-01'&&a.to==='2026-11-30'&&hmColon(a.avgMin)==='5:12'&&!a.check&&ac.st==='ok'&&ac.check===true&&ac.avgMin===312&&!ao.check)ok27++;else console.warn('FAIL27-2',a,ac,ao);
     /* 3: 0 은 값이다 · 못 읽은 값(null · 빈 글)은 '없음' · 24시간을 넘거나 음수 · 숫자가 아닌 값은 버린다 */
     if(R({found:true,reports:[rp('claim',0)]}).st==='ok'&&R({found:true,reports:[rp('claim',0)]}).avgMin===0&&R({found:true,reports:[rp('claim',null)]}).st==='none'&&R({found:true,reports:[{use:'claim',avgMin:''}]}).st==='none'
       &&R({found:true,reports:[rp('claim',1441)]}).st==='none'&&R({found:true,reports:[rp('claim',-5)]}).st==='none'&&R({found:true,reports:[{use:'claim',avgMin:'5:12'}]}).st==='none'&&R({found:true,reports:[{use:'claim',avgMin:'312'}]}).avgMin===312)ok27++;else console.warn('FAIL27-3');
@@ -11933,10 +11945,10 @@ window.__selftest=function(){
     const saved=state,sA={ym:docboxAvg.ym,map:docboxAvg.map};
     try{
       state={settings:{prices,labs:{docbox:true},users:[],rule2h:{enabled:false}},months:{},notes:[],hist:[],devices:[],devLogs:[],patients:[]};
-      docboxAvg.ym='2026-11';docboxAvg.map={A:{st:'ok',avgMin:312,from:'2026-11-01',to:'2026-11-30',at:1},B:{st:'none',at:1}};
-      const on=docboxAvgChip('2026-11','A'),none=docboxAvgChip('2026-11','B'),other=docboxAvgChip('2026-10','A');
+      docboxAvg.ym='2026-11';docboxAvg.map={A:{st:'ok',avgMin:312,from:'2026-11-01',to:'2026-11-30',at:1},B:{st:'none',at:1},K:{st:'ok',avgMin:288,check:true,at:1}};
+      const on=docboxAvgChip('2026-11','A'),none=docboxAvgChip('2026-11','B'),other=docboxAvgChip('2026-10','A'),chk=docboxAvgChip('2026-11','K');
       state.settings.labs={};const off=docboxAvgChip('2026-11','A');
-      if(/data-act="dbxAvg"/.test(on)&&/data-m="312"/.test(on)&&/📁 5:12/.test(on)&&none===''&&other===''&&off==='')ok27++;else console.warn('FAIL27-5',on,none,other,off);
+      if(/data-act="dbxAvg"/.test(on)&&/data-m="312"/.test(on)&&/📁 5:12/.test(on)&&!/data-chk/.test(on)&&none===''&&other===''&&off===''&&/data-chk="1"/.test(chk)&&/4:48 확인/.test(chk))ok27++;else console.warn('FAIL27-5',on,none,other,off,chk);
     }finally{state=saved;docboxAvg.ym=sA.ym;docboxAvg.map=sA.map;}
   }catch(e){console.warn('FAIL27-x',e);}
   /* ── 승인번호가 있는 달의 평균 사용시간: 금액이 그대로면 고치고, 달라지면 막는다 (v2026.12.05.9) ── */
