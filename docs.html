@@ -94,7 +94,7 @@ footer{padding:6px 16px;color:var(--mu);font-size:11px;background:#fff;border-to
     <summary>간단 입력 <span class="hint">이 칸만 채우면 나머지는 자동</span></summary>
     <div class="body">
       <div class="row"><label><b>*</b> 보험 구분</label><div class="inl"><label class="chk"><input type="radio" name="insType" autocomplete="off" data-k="insType" value="IB" checked> 건강보험</label><label class="chk"><input type="radio" name="insType" autocomplete="off" data-k="insType" value="SC"> 차상위</label><label class="chk"><input type="radio" name="insType" autocomplete="off" data-k="insType" value="MC"> 의료급여</label></div><div class="note" style="grid-column:2" id="insHint"></div></div>
-      <div class="row"><label><b>*</b> 순응 단계</label><div class="inl"><label class="chk"><input type="radio" name="rxPhase" autocomplete="off" data-k="rxPhase" value="pre" checked> 순응 전 (순응기간 중)</label><label class="chk"><input type="radio" name="rxPhase" autocomplete="off" data-k="rxPhase" value="post"> 순응 후</label></div></div>
+      <div class="row"><label><b>*</b> 처방 단계</label><div class="inl" style="flex-wrap:wrap;gap:4px 10px"><label class="chk"><input type="radio" name="rxPhase" autocomplete="off" data-k="rxPhase" value="pre" checked> 순응 전 (처음)</label><label class="chk"><input type="radio" name="rxPhase" autocomplete="off" data-k="rxPhase" value="post"> 순응 후 첫 처방</label><label class="chk"><input type="radio" name="rxPhase" autocomplete="off" data-k="rxPhase" value="re"> 재처방 (6개월·1년)</label></div></div>
       <div id="postBox" hidden>
         <div class="row"><label><b class="pr">*</b> 연이은 30일 사용기간</label><div class="inl"><input type="date" id="awStart" autocomplete="off" data-k="awStart"><span>~</span><input type="date" id="awEnd" autocomplete="off" data-k="awEnd"></div><div class="note" style="grid-column:2">종료일을 비우면 시작일+29일</div></div>
         <div class="row"><label><b class="pr">*</b> 4시간 이상 사용일수</label><div class="inl"><input type="text" id="awDays" autocomplete="off" data-k="awDays" inputmode="numeric" style="width:70px"><span>일 (21일 이상이면 순응 통과)</span></div></div>
@@ -104,6 +104,9 @@ footer{padding:6px 16px;color:var(--mu);font-size:11px;background:#fff;border-to
         <div class="row"><label>청구기간 (청구서)</label><div class="inl"><input type="date" id="mcClaimS" autocomplete="off" data-k="mcClaimS"><span>~</span><input type="date" id="mcClaimE" autocomplete="off" data-k="mcClaimE"></div><div class="inl" style="grid-column:2"><button class="btn sm" id="mcPrev" type="button">◀ 이전 달</button><button class="btn sm" id="mcNext" type="button">다음 달 ▶</button><button class="btn sm" id="mcAuto" type="button" title="자동 계산으로 되돌리기">자동</button></div><div class="note" style="grid-column:2" id="mcHint"></div></div>
         <div class="row"><label>마스크 청구</label><div class="inl"><select id="mcMask" autocomplete="off" data-k="mcMask"><option value="">청구 안 함 (비움)</option><option value="nasal">코형 (Nasal Mask)</option><option value="pillow">콧구멍형 (Pillow Mask)</option><option value="facial">안면형 (Facial Mask)</option></select><input type="text" id="mcMaskAmt" autocomplete="off" data-k="mcMaskAmt" inputmode="numeric" placeholder="95,000" style="width:90px"><span>원</span></div><div class="note" style="grid-column:2">마스크를 산 달의 청구서에만 고르세요(1년에 1개). 금액을 비우면 기준금액 95,000원.</div></div>
         <div class="row"><label>요양비 수령 계좌</label><select id="mcAcct" autocomplete="off" data-k="mcAcct" data-def="1"><option value="co">양압기 대여업소 계좌 (프리셋의 은행·계좌)</option><option value="fam">수급권자 또는 수급권자 가족 계좌</option><option value="safe">진료받은 사람의 요양비 등 수급 계좌 (압류방지)</option><option value="">표시 안 함 (손으로 적음)</option></select></div>
+      </div>
+      <div id="reBox" hidden>
+        <div class="row"><label>위임장 (5년)</label><label class="chk"><input type="checkbox" id="dgRenew" autocomplete="off" data-k="dgRenew"> 위임기간(최장 5년)이 끝났거나 새 처방기간 안에 끝남 — 위임장도 출력</label><div class="note" style="grid-column:2">재처방: 처방전(순응기간 후 처방 ✓ · 순응도 평가 칸은 비움)과 표준계약서를 고릅니다. 계약기간은 새 처방기간과 같게 들어갑니다. 압력만 바꾼 재처방이면 표준계약서 체크를 푸세요.</div></div>
       </div>
       <div class="row"><label>고객번호 / ID</label><div class="inl"><input type="text" id="custNo" autocomplete="off" data-k="custNo" placeholder="고객번호 (예: A00012)"><input type="text" id="lmtsId" autocomplete="off" data-k="lmtsId" placeholder="ID"></div></div>
       <div class="row"><label><b>*</b> 성명</label><input type="text" id="name" autocomplete="off" data-k="name" placeholder="홍길동"></div>
@@ -128,9 +131,9 @@ footer{padding:6px 16px;color:var(--mu);font-size:11px;background:#fff;border-to
       <div style="margin:10px 0 4px;font-weight:700;display:flex;align-items:center;gap:8px">출력할 서류 <span class="hint" id="pgCount" style="font-weight:400;color:var(--mu);font-size:12px"></span></div>
       <div class="pages" id="pages"></div>
       <div class="inl" style="margin-top:6px"><button class="btn sm" id="pgAll" type="button">전체 선택</button><button class="btn sm" id="pgForms" type="button">서식만 (안내 제외)</button><button class="btn sm" id="pgClaim" type="button" hidden title="매달 청구할 때: 요양비 지급청구서 한 장만 고릅니다">청구서만</button><button class="btn sm" id="pgNone" type="button">전체 해제</button></div>
-      <div class="note" style="margin-top:4px">기본 선택 — 건강보험·차상위: 순응 전 전체 · 순응 후 처방전·표준계약서 / 의료급여: 순응 전 안내·의료급여 처방전·청구서·계약서·확인증·관리카드·동의서 · 순응 후 처방전·청구서·계약서</div>
+      <div class="note" style="margin-top:4px">기본 선택 — 건강보험·차상위: 순응 전 전체 · 순응 후 첫 처방·재처방 처방전·표준계약서(재처방에서 위임기간이 끝나 가면 위임장도) / 의료급여: 순응 전 안내·의료급여 처방전·청구서·계약서·확인증·관리카드·동의서 · 순응 후 첫 처방·재처방 처방전·청구서·계약서</div>
       <div class="inl" style="margin:10px 0 2px"><button class="btn sm" id="btnReset">칸채우기 리셋</button><span class="note" style="margin:0">입력한 환자 칸을 모두 비웁니다 (기본값은 유지)</span></div>
-      <div class="note">자동 계산: 신청일·계약서·확인증·CMS·위임장·동의서 등 모든 서명 날짜 = 계약 날짜 · 생년월일(주민번호) · 진단확인일·확인일 = 계약일 · 계약기간·처방기간 = 순응 전 90일(처방구분·계약서 순응중 ✓) / 순응 후 6개월(순응후 ✓), 처방기간 칸에 날짜를 넣으면 그 값 · 순응기간 = 계약일부터 90일 · 위임기간 = 계약일부터 5년 · 최초지급일자 = 계약일 · 모델명 프리즈마 스마트 맥스 · AHI를 넣으면 등록신청서 수면다원검사 결과(15/10/5 이상, 12세 이하는 소아 기준)에 ✓ · 순응 전이면 처방전 처방구분 순응기간 중 ✓ · 유형에 따라 처방전 압력 처방·양압기 종류 ✓와 압력값, 계약서 종류·대여서비스금액·본인부담금, 고객관리카드 유형 동그라미·본인부담금·AHI·처방압력 자동 · 결제방법에 따라 고객관리카드 결제방법·비고, CMS 납부방법 ✓ · 납부일은 계약서 지급일과 CMS 납부일에 · 기기관리번호는 계약서·환자관리카드·고객관리카드(공단관리번호 (S/N))에 · 계약서 제10조 개인정보 보호 '동의 □'에 ✓(상세 입력 3번에서 끌 수 있음) · 이중형(BiPAP)은 이중형 처방기준을 체크(안 하면 출력할 때 알림) · 표준계약서를 뽑는데 기기관리번호가 비면 출력할 때 알림 · 보호자·순응 구분 체크는 비움 · 채운 글자는 파란색 · 보험 구분: 차상위는 본인부담 20%→0%(마스크 0%), 의료급여는 본인부담 없음으로 계약서·안내문 임대료 표·고객관리카드에 반영 · 안내문 2~3쪽 적용 조건의 본인부담 문구도 보험 구분을 따라감 · 의료급여를 고르면 의료급여 양압기 처방전(앞·뒤)과 요양비 지급청구서(청구기간 = 사용 시작일~그 달 말일, 기기종류·월 대여비, 수령 계좌)를 채움</div>
+      <div class="note">자동 계산: 신청일·계약서·확인증·CMS·위임장·동의서 등 모든 서명 날짜 = 계약 날짜 · 생년월일(주민번호) · 진단확인일·확인일 = 계약일 · 계약기간·처방기간 = 순응 전 90일(처방구분·계약서 순응중 ✓) / 순응 후 6개월(순응후 ✓), 처방기간 칸에 날짜를 넣으면 그 값 · 순응기간 = 계약일부터 90일 · 위임기간 = 계약일부터 5년 · 최초지급일자 = 계약일 · 모델명 프리즈마 스마트 맥스 · AHI를 넣으면 등록신청서 수면다원검사 결과(15/10/5 이상, 12세 이하는 소아 기준)에 ✓ · 순응 전이면 처방전 처방구분 순응기간 중 ✓ · 유형에 따라 처방전 압력 처방·양압기 종류 ✓와 압력값, 계약서 종류·대여서비스금액·본인부담금, 고객관리카드 유형 동그라미·본인부담금·AHI·처방압력 자동 · 결제방법에 따라 고객관리카드 결제방법·비고, CMS 납부방법 ✓ · 납부일은 계약서 지급일과 CMS 납부일에 · 기기관리번호는 계약서·환자관리카드·고객관리카드(공단관리번호 (S/N))에 · 계약서 제10조 개인정보 보호 '동의 □'에 ✓(상세 입력 3번에서 끌 수 있음) · 재처방(6개월·1년 갱신)은 처방전의 순응도 평가 칸을 비우고 처방전·표준계약서를 고름(계약기간 = 새 처방기간) · 이중형(BiPAP)은 이중형 처방기준을 체크(안 하면 출력할 때 알림) · 표준계약서를 뽑는데 기기관리번호가 비면 출력할 때 알림 · 보호자·순응 구분 체크는 비움 · 채운 글자는 파란색 · 보험 구분: 차상위는 본인부담 20%→0%(마스크 0%), 의료급여는 본인부담 없음으로 계약서·안내문 임대료 표·고객관리카드에 반영 · 안내문 2~3쪽 적용 조건의 본인부담 문구도 보험 구분을 따라감 · 의료급여를 고르면 의료급여 양압기 처방전(앞·뒤)과 요양비 지급청구서(청구기간 = 사용 시작일~그 달 말일, 기기종류·월 대여비, 수령 계좌)를 채움</div>
     </div>
   </details>
 
@@ -279,7 +282,7 @@ footer{padding:6px 16px;color:var(--mu);font-size:11px;background:#fff;border-to
 </main>
 <footer>숨길 서류 자동작성 · v2026.12.05 · © 2026 주식회사 숨길(SUMGIL Co., Ltd.) · 모든 처리는 이 브라우저 안에서만 이루어지며 서버로 전송되지 않습니다.</footer>
 <div id="toast"></div>
-<div id="needWrap"><div id="needBox" role="alertdialog" aria-labelledby="needTitle"><h2 id="needTitle">⚠ 빠진 것이 있습니다</h2><ul id="needList"></ul><div class="q">이대로 출력하면 서류에 이 칸이 빈 채로 나옵니다.</div><div class="bt"><button class="btn" id="needGo" type="button">이대로 계속</button><button class="btn pri" id="needFix" type="button">고치러 가기</button></div></div></div>
+<div id="needWrap"><div id="needBox" role="alertdialog" aria-labelledby="needTitle"><h2 id="needTitle">⚠ 확인할 것이 있습니다</h2><ul id="needList"></ul><div class="q">이대로 출력하면 서류에 지금 값 그대로(빈 칸은 빈 채로) 나옵니다.</div><div class="bt"><button class="btn" id="needGo" type="button">이대로 계속</button><button class="btn pri" id="needFix" type="button">고치러 가기</button></div></div></div>
 <div id="addrWrap"><div id="addrBox"><div class="hd">도로명 주소 찾기<button class="btn sm" id="addrClose" type="button">닫기</button></div><div id="addrBody"></div></div></div>
 
 <script>/* pdf-lib */!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
@@ -364,7 +367,8 @@ function derive(r){
   V.address=r.address; V.custNo=r.custNo;
   V.guardianName=r.gName; V.guardianRel=r.gRel; V.guardianPhone=fmtPhone(r.gPhone); V.guardianBirth=fmtDate(r.gBirth);
   // 계약·처방
-  const cs=r.contractStart; const pre=r.rxPhase!=="post";
+  /* 처방 단계: pre 순응 전(처음) · post 순응 통과 후 첫 처방(순응도 평가 값을 적음) · re 재처방(처방기간 갱신 — 순응도 평가 칸은 비움). post 와 re 는 처방구분 '순응기간 후' · 계약서 순응후 */
+  const cs=r.contractStart; const ph=r.rxPhase==="post"?"post":(r.rxPhase==="re"?"re":"pre"), pre=ph==="pre";
   const rxS=r.rxStart||cs; const rxE=r.rxEnd||(cs?(pre?addDays(cs,89):addDays(addMonths(cs,6),-1)):"");
   const ce=r.contractEnd||rxE;
   V.contractStart=fmtDate(cs); V.contractEnd=fmtDate(ce);
@@ -459,8 +463,8 @@ function derive(r){
   else {V.pressEPAP=r.pEPAP;V.pressIPAP=r.pIPAP;V.pressure=(r.pEPAP||r.pIPAP)?("EPAP "+r.pEPAP+" / IPAP "+r.pIPAP+" cmH2O"):"";}
   /* 이중형(BiPAP) 처방기준: 고른 항목과 그 위 칸(일반 / 12세 이하 소아)에 ✓ */
   if(V.devBiPAP&&(r.bpHyper||r.bpAhi)){const g=(age!==null&&age<=12)?"bpK":"bpA";V[g]=true;if(r.bpHyper)V[g+"Hyper"]=true;if(r.bpAhi)V[g+"Ahi"]=true;}
-  const awS=pre?"":r.awStart, awE=pre?"":(r.awEnd||(r.awStart?addDays(r.awStart,29):"")); const aw1=parts(awS),aw2=parts(awE);
-  Object.assign(V,{awY1:aw1.y,awM1:aw1.m,awD1:aw1.d,awY2:aw2.y,awM2:aw2.m,awD2:aw2.d,awDays:pre?"":r.awDays});
+  const awOn=ph==="post", awS=awOn?r.awStart:"", awE=awOn?(r.awEnd||(r.awStart?addDays(r.awStart,29):"")):""; const aw1=parts(awS),aw2=parts(awE);
+  Object.assign(V,{awY1:aw1.y,awM1:aw1.m,awD1:aw1.d,awY2:aw2.y,awM2:aw2.m,awD2:aw2.d,awDays:awOn?r.awDays:""});
   const iss=parts(r.issueDate||doc); Object.assign(V,{issueY:iss.y,issueM:iss.m,issueD:iss.d}); V.reissue=r.reissue;
   V.diagDate=fmtDate(r.diagDate||cs);
   const psg=parts(r.psgDate); Object.assign(V,{psgY:psg.y,psgM:psg.m,psgD:psg.d}); V.p4Disease=r.p4Disease; V.p4Psg=r.p4Psg||!!r.psgDate;
@@ -734,7 +738,7 @@ function showHl(){
 function refresh(){
   if(!MFONT)return;
   const pages=selectedPages(); const r=raw(); const V=derive(r);
-  {const manual=r.rxStart||r.rxEnd;$("rxHint").textContent=(V.rxPeriod?`처방기간 ${V.rxPeriod}${manual?" (직접 지정)":" (자동: 순응 전 90일 / 순응 후 6개월)"}`:"비우면 자동: 순응 전 계약일부터 90일, 순응 후 6개월.")+" 계약서 계약기간도 같이 따라갑니다(계약종료일을 따로 적으면 그 값).";$("rxClear").hidden=!manual;}
+  {const manual=r.rxStart||r.rxEnd;$("rxHint").textContent=(V.rxPeriod?`처방기간 ${V.rxPeriod}${manual?" (직접 지정)":" (자동: 순응 전 90일 / 순응 후 · 재처방 6개월)"}`:"비우면 자동: 순응 전 계약일부터 90일, 순응 후 · 재처방 6개월.")+" 계약서 계약기간도 같이 따라갑니다(계약종료일을 따로 적으면 그 값).";$("rxClear").hidden=!manual;}
   {const manual=r.mcClaimS||r.mcClaimE;$("mcHint").textContent=(V.__claim?`청구기간 ${V.__claim}${manual?" (직접 지정)":" (자동: 사용 시작일 ~ 그 달 말일)"}`:"비우면 자동: 계약일(사용 시작일)부터 그 달 말일까지.")+" 다음 달부터는 1일~말일, 처방기간이 끝나는 달은 종료일까지입니다.";$("mcAuto").hidden=!manual;}
   $("bmi").placeholder=V.__bmiAuto?("자동 계산 "+V.__bmiAuto+" (직접 적으면 그 값)"):"키·몸무게를 넣으면 자동 계산 (직접 적어도 됨)";
   showWarnings(warnings(r,pages));
@@ -748,13 +752,16 @@ function refresh(){
 function schedule(){clearTimeout(timer);timer=setTimeout(refresh,120);}
 /* ---------- 꼭 채워야 하는 칸: 빠지면 미리보기 위에 붉은 줄, 출력(PDF 다운로드 · 새 탭 · 인쇄) 전에 알림 창 + 짧은 알림음 ----------
    · 이중형(BiPAP)인데 처방전(건강보험 5쪽 · 의료급여 13쪽)의 '이중형 처방기준'이 하나도 체크되지 않음
-   · 표준계약서(6쪽)를 뽑는데 기기관리번호가 비어 있음 */
+   · 표준계약서(6쪽)를 뽑는데 기기관리번호가 비어 있음
+   · 표준계약서의 계약 종료일이 처방기간의 끝보다 뒤(공단 기준: 계약기간은 처방기간 이내) */
 function warnings(r,pages){const w=[];
   if(r.devType==="BiPAP"&&(pages.has(5)||pages.has(13))&&!(r.bpHyper||r.bpAhi))w.push({t:"이중형(BiPAP) 처방인데 처방전의 '이중형 처방기준'이 체크되지 않았습니다.",s:"처방전 — 이중형 처방기준 체크 안 됨",el:"bpHyper",row:"rowBiCrit"});
   if(pages.has(6)&&!String(r.sn||"").trim())w.push({t:"표준계약서에 기기관리번호(기기번호)가 비어 있습니다.",s:"표준계약서 — 기기관리번호 없음",el:"sn",row:null});
+  /* 계약기간은 처방기간 이내(표준계약서 제3조 ② · 공단 질의응답 Q4-10) — 계약종료일을 따로 적었거나 숨길이가 보낸 값이 처방기간의 끝보다 뒤면 알린다 */
+  {const c=calcForChart(r);if(pages.has(6)&&c.contractEnd&&c.rxEnd&&c.contractEnd>c.rxEnd)w.push({t:`표준계약서의 계약 종료일(${fmtDate(c.contractEnd)})이 처방기간의 끝(${fmtDate(c.rxEnd)})보다 뒤입니다. 공단 기준은 '계약기간은 처방기간 이내'입니다 — 계약종료일 칸을 비우면 처방기간의 끝으로 들어갑니다.`,s:"표준계약서 — 계약기간이 처방기간보다 김",el:"contractEnd",row:null});}
   return w;}
 function showWarnings(w){const box=$("needWarn");box.innerHTML="";box.hidden=!w.length;
-  ["rowBiCrit","sn"].forEach(id=>$(id).classList.remove("miss"));
+  ["rowBiCrit","sn","contractEnd"].forEach(id=>$(id).classList.remove("miss"));
   if(!w.length)return;
   box.appendChild(document.createTextNode("⚠ 확인 필요"));
   w.forEach(x=>{const a=document.createElement("a");a.textContent=x.s;a.title="누르면 그 입력칸으로 갑니다";a.onclick=()=>goToInput($(x.el));box.appendChild(a);$(x.row||x.el).classList.add("miss");});}
@@ -823,14 +830,18 @@ function updatePgCount(){$("pgCount").textContent=selectedPages().size+"쪽 선�
 function syncDev(){const t=$("devType").value||"APAP";$("rowAPAP").hidden=t!=="APAP";$("rowCPAP").hidden=t!=="CPAP";$("rowBiPAP").hidden=t!=="BiPAP";$("rowBiCrit").hidden=t!=="BiPAP";}
 $("devType").addEventListener("change",syncDev);
 function phaseVal(){const r=document.querySelector('input[name="rxPhase"]:checked');return r?r.value:"pre";}
-function syncPhase(){$("postBox").hidden=phaseVal()!=="post";}
+function syncPhase(){$("postBox").hidden=phaseVal()!=="post";$("reBox").hidden=phaseVal()!=="re";}
 function insVal(){const r=document.querySelector('input[name="insType"]:checked');return r?r.value:"IB";}
 /* 보험 구분에 따라 의료급여 입력칸과 서류 목록을 바꾼다. 숨긴 서류는 선택도 푼다. */
 function syncIns(){const mc=insVal()==="MC", ins=insVal();$("mcBox").hidden=!mc;$("pgClaim").hidden=!mc;
   document.querySelectorAll("#pages label").forEach(l=>{const hide=(l.dataset.ins==="H"&&mc)||(l.dataset.ins==="M"&&!mc);l.hidden=hide;if(hide)l.querySelector("input").checked=false;});
   const h=$("insHint");h.textContent=mc?"의료급여 양압기 처방전·요양비 지급청구서로 바뀌고 건강보험 전용 서식(등록신청서·처방전·위임장)은 빠집니다 · 본인부담 없음(기준금액 이내) · 순응 후 처방기간은 12개월 이내에서 고칠 수 있음(기본 6개월)":(ins==="SC"?"서식은 건강보험과 같고 본인부담만 다릅니다: 순응 중 20% → 통과 후 0% · 마스크 0%":"");h.hidden=!h.textContent;}
-function setPagesForPhase(){const post=phaseVal()==="post", mc=insVal()==="MC";
-  setPages(new Set(mc?(post?[13,14,15,6]:[1,2,3,13,14,15,6,7,8,9,12]):(post?[5,6]:[1,2,3,4,5,6,7,8,9,10,11,12])));updatePgCount();}
+/* 단계 · 보험 구분에 따른 기본 서류. 순응 후 첫 처방과 재처방은 처방전 + 표준계약서(의료급여는 청구서도), 재처방에서 위임기간이 끝나 가면 위임장(11쪽)도 */
+function setPagesForPhase(){const ph=phaseVal(), later=ph==="post"||ph==="re", mc=insVal()==="MC";
+  const pg=mc?(later?[13,14,15,6]:[1,2,3,13,14,15,6,7,8,9,12]):(later?[5,6]:[1,2,3,4,5,6,7,8,9,10,11,12]);
+  if(ph==="re"&&!mc&&$("dgRenew").checked)pg.push(11);
+  setPages(new Set(pg));updatePgCount();}
+$("dgRenew").addEventListener("change",()=>{if(phaseVal()!=="re"||insVal()==="MC")return;const c=document.querySelector('#pages input[value="11"]');if(c){c.checked=$("dgRenew").checked;updatePgCount();}});
 document.querySelectorAll('input[name="rxPhase"]').forEach(r=>r.addEventListener("change",()=>{syncPhase();setPagesForPhase();schedule();}));
 document.querySelectorAll('input[name="insType"]').forEach(r=>r.addEventListener("change",()=>{syncIns();setPagesForPhase();schedule();}));
 /* 청구기간: 자동으로 되돌리기 · 한 달씩 옮기기(사용 시작 달은 시작일부터, 처방기간이 끝나는 달은 종료일까지) */
@@ -840,7 +851,7 @@ function stepClaim(dir){const r=raw(), cur=r.mcClaimS||r.contractStart; if(!cur)
   if(cs&&s<cs&&e>=cs)s=cs; if(rxE&&rxE>=s&&rxE<e)e=rxE;
   $("mcClaimS").value=s;$("mcClaimE").value=e;schedule();}
 $("mcPrev").onclick=()=>stepClaim(-1); $("mcNext").onclick=()=>stepClaim(1);
-const _syncPhase=syncPhase; syncPhase=function(){_syncPhase();document.body.classList.toggle("post",phaseVal()==="post");};
+const _syncPhase=syncPhase; syncPhase=function(){_syncPhase();document.body.classList.toggle("post",phaseVal()!=="pre");};
 
 document.querySelectorAll("[data-k]").forEach(el=>{el.addEventListener("input",schedule);el.addEventListener("change",schedule);});
 $("btnRefresh").onclick=refresh;
@@ -896,11 +907,11 @@ const SAME_ORIGIN=location.protocol==="file:"?"*":location.origin;
 const fromChart=e=>{let src=null;try{src=window.parent;}catch(_){}return e.source===src&&(SAME_ORIGIN==="*"||e.origin===location.origin);};
 const SESSION={pid:null,linked:false};
 function calcForChart(r){
-  const pre=(r.rxPhase||"pre")!=="post", cs=r.contractStart||"";
+  const ph=r.rxPhase==="post"?"post":(r.rxPhase==="re"?"re":"pre"), pre=ph==="pre", cs=r.contractStart||"";   /* 재처방(re)도 phase 는 'post'로 보낸다(옛 숨길이가 그대로 받게) — 구분은 renew */
   const rxS=r.rxStart||cs;
   const rxE=r.rxEnd||(cs?(pre?addDays(cs,89):addDays(addMonths(cs,6),-1)):"");
-  return {phase:pre?"pre":"post",contractStart:cs,rxStart:rxS,rxEnd:rxE,contractEnd:r.contractEnd||rxE,
-    adaptStart:cs,adaptEnd:cs?addDays(cs,89):"",awStart:r.awStart||"",awEnd:r.awEnd||(r.awStart?addDays(r.awStart,29):""),
+  return {phase:pre?"pre":"post",renew:ph==="re",contractStart:cs,rxStart:rxS,rxEnd:rxE,contractEnd:r.contractEnd||rxE,
+    adaptStart:cs,adaptEnd:cs?addDays(cs,89):"",awStart:ph==="post"?(r.awStart||""):"",awEnd:ph==="post"?(r.awEnd||(r.awStart?addDays(r.awStart,29):"")):"",
     psgDate:r.psgDate||"",birth:r.birth||birthFromRrn(r.rrn)||"",docDate:r.docDate||cs||isoToday()};
 }
 function sendToChart(auto,file){
