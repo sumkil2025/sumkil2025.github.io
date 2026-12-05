@@ -973,7 +973,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.5';
+const APP_VERSION='2026.12.05.6';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -6954,7 +6954,7 @@ function awAskOn(p,passDate,today){
    · 칸에 이미 값이 있으면 덮어쓰지 않고 같은지 · 다른지만 알린다([서류보관함 값으로 바꾸기]).
    · 실험실 '서류함'을 켠 곳에서만. 크롬이 연결을 아직 묻지 않았거나 막아 둔 곳에서는 저절로 두드리지 않고 단추를 보여 준다(허락 창이 불쑥 뜨지 않게).
    · 앞 판의 서류보관함 · 꺼져 있을 때 · 없는 환자는 한 줄로 알리고 지금처럼 손으로 넣는다. 차트가 보내는 것은 번호 둘(차트번호 · 내부 번호)과 달뿐이다. */
-/* 서류보관함의 답 → {st,s,e,d4}.  st: ok 셋 다 있음 · part 일부만 · none 처방전에 값이 없음 · norx 순응후 처방전이 없음 · nopatient 없는 환자 · old 앞 판(이 칸을 모름) */
+/* 서류보관함의 답 → {st,s,e,d4}.  st: ok 셋 다 있음 · part 일부만 · none 순응후 처방전에 값이 없음 · norx 값이 적힌 순응후 처방전이 없음(서류보관함의 norx · 빈 상태) · nopatient 없는 환자 · old 앞 판(이 칸을 모름) */
 function awDocboxRead(b){
   if(!b||!b.found)return {st:'nopatient'};
   if(b.eval===undefined)return {st:'old'};
@@ -7019,7 +7019,8 @@ function awDocboxWire(p,passDate,o){
       else h=`<span style="color:#b45309">⚠️ 서류보관함이 처방전에서 읽은 값은 <b>${t}</b> 입니다 — 지금 칸의 값과 다릅니다.</span>${B('use','서류보관함 값으로 바꾸기')}${view}<br><span class="hint">어느 쪽이 맞는지 처방전을 보고 정해 주세요.</span>${tail}`;
     }
     else if(r.st==='none')h=`<span class="hint">📁 서류보관함의 순응후 처방전에 이 값이 없습니다(적혀 있지 않거나, 손으로 쓴 글씨라 읽지 못한 것) — 처방전을 보고 넣어 주세요.</span>${view}${again}`;
-    else if(r.st==='norx')h=`<span class="hint">📁 서류보관함에 순응후 처방전이 아직 없습니다 — 처방전을 넣으면 여기에 값이 채워집니다.</span>${again}`;
+    /* norx · 빈 상태: 순응후 처방전이 없거나, 넣었지만 단계가 '순응후'가 아니고 값도 없는 것(서류보관함 세션 확인 2026-12-05 — 값이 적혀 있으면 단계와 상관없이 온다) */
+    else if(r.st==='norx')h=`<span class="hint">📁 서류보관함에 값이 적힌 순응후 처방전이 아직 없습니다 — 처방전을 넣으면 여기에 채워집니다.<br>이미 넣었다면 서류보관함에서 그 처방전의 단계(순응후)와 순응도 평가 값을 봐 주세요.</span>${view}${again}`;
     else if(r.st==='nopatient')h='<span class="hint">📁 서류보관함에 아직 없는 환자입니다 — 값은 처방전을 보고 넣어 주세요.</span>';
     else if(r.st==='old')h='<span class="hint">📁 이 PC의 서류보관함은 앞 판이라 처방전의 값을 가져오지 못합니다(0.4.6 부터) — 값은 처방전을 보고 넣어 주세요.</span>';
     else if(r.st==='ask')h=`<span class="hint">📁 서류보관함이 순응후 처방전에서 읽어 둔 값이 있으면 가져옵니다.</span>${B('get','📁 서류보관함에서 가져오기','크롬이 "이 기기의 프로그램에 연결"을 물으면 [허용]을 눌러 주세요')}`;
