@@ -985,7 +985,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.20';
+const APP_VERSION='2026.12.05.21';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -1136,6 +1136,10 @@ const rxPressMismatch=p=>{const r=rxPressureNow(p);return r&&String(p.pressure||
    date = 새 처방전의 처방기간 시작일(청구가 나뉘는 날) · issue = 처방전 발행일(시작일과 다를 때만 — 앞 처방이 끝난 뒤에 받은 처방전은 시작일을 앞 종료 다음 날로 적는다: 공단 질의응답 2-17)
    end = 새 처방 종료일 · pS ~ pE = 바로 앞 처방전의 처방기간(앞 구간의 청구에 쓰는 값) · split 0 = 그 달은 나누지 않음(적을 때 이미 승인번호 · 청구완료가 있던 달 — 낸 그대로 둔다) */
 const rxRenewsOf=p=>(Array.isArray(p&&p.rxRenews)?p.rxRenews.filter(x=>x&&x.date&&x.end):[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+/* 그 구간(s ~ e)에 📋 처방 기간 연장(재처방)으로 받은 새 처방전의 처방기간 시작일이 드는가 — 든 줄(여럿이면 마지막) 또는 null.
+   재처방 때는 표준계약서도 새로 쓰고(계약기간 = 새 처방기간) **그 청구에 같이 낸다**(v2026.12.05.21 — 사용자 2026-12-05 밤 "일단 같이 내자(의견이 갈리네)" · 서류 자동작성 세션이 옮김
+   · 공단 질의·응답 Q3-10 ④는 '변동 없으면 생략 가능'이라 나중에 바뀔 수 있다 — 바뀌면 여기와 docboxClaimHints 의 ct 만 고치면 된다). 압력 변경 재처방(rxChanges)은 계약서를 안 낸다 */
+const rxRenewIn=(p,s,e)=>(s&&e)?(rxRenewsOf(p).filter(x=>x.date>=s&&x.date<=e).pop()||null):null;
 const rnCutsOf=p=>rxRenewsOf(p).filter(x=>x.split!==0).map(x=>x.date);
 /* 처방 공백(2026-11-24 사용자 "네" — 자동으로): 앞 처방이 끝난 다음 날부터 새 처방기간이 시작하기 전날까지, 처방전이 없는 날.
    공단 청구가 되지 않으므로 그 날들은 **전액 본인부담 구간**으로 따로 계산한다 — 해외 체류와 같은 방식(kind 'exc' · 현금영수증만), 구간에 gap 표시.
@@ -2022,8 +2026,9 @@ function renderMonth(){
     /* 😷 마스크 종류 단추(v2026.12.05.13): 정한 종류 · 어림한 종류(?) · 없음 — 누르면 고르는 창 */
     const mkI=c.mask?maskOf(p,ov):null;
     const maskChip=!mkI?'':`<button class="badge tgl" data-act="maskKind" data-id="${p.id}" style="background:${mkI.kind?'#eef2ff':mkI.guess?'#fff3e0':'#fdecea'};color:${mkI.kind?'var(--navy)':mkI.guess?'#b45309':'var(--red)'};white-space:nowrap" title="${mkI.kind?`마스크 종류(공단 화면의 소모품구분): ${maskKindFull(mkI.kind)}${mkI.prod?' · '+esc(mkI.prod):''}${mkI.size?' · '+esc(mkI.size):''} — 누르면 고칩니다`:mkI.guess?`'${esc(mkI.prod)}'에서 어림한 값입니다 — 눌러서 확인하면 청구 값으로 나갑니다`:'마스크 종류를 아직 고르지 않았습니다 — 공단 화면의 소모품구분에 넣는 값(코형 · 콧구멍형 · 안면형)'}">${mkI.kind?maskKindKo(mkI.kind):mkI.guess?maskKindKo(mkI.guess)+'?':'종류?'}</button>`;
-    const ctrM=ctRenewIn(p,c.s,c.e);   /* 📄 이 달에 계약기간이 끝나 새로 쓴 계약서가 있다 */
-    const ctrB=ctrM?`<span class="badge b20" title="계약기간이 끝나 표준계약서를 새로 쓴 달(계약 날짜 ${ctrM.date}) — 이 달 청구에 새로 쓴 계약서도 냅니다">📄 새 계약서</span>`:'';
+    /* 📄 재처방(처방 기간 연장)으로 새 처방전을 받은 달 — 표준계약서도 새로 쓰고 그 청구에 낸다(v2026.12.05.21). 아직 청구완료하지 않은 구간에만 띄운다(지난 달을 볼 때 헷갈리지 않게) */
+    const ctrU=c.units.find(x=>x.kind!=='exc'&&x.gong>0&&!uGet(ov,x.k,'claimed')&&rxRenewIn(p,x.s,x.e)),ctrM=ctrU?rxRenewIn(p,ctrU.s,ctrU.e):null;
+    const ctrB=ctrM?`<span class="badge b20" title="재처방(처방 기간 연장)으로 새 처방전을 받은 달입니다(새 처방기간 ${ctrM.date} ~ ${ctrM.end}) — 표준계약서도 새로 쓰고, 그 청구에 새 처방전과 함께 냅니다">📄 새 계약서</span>`:'';
     const pdbx=st=>labOn('docbox')?`<button class="badge tgl noprint pdbx" data-act="docbox" data-id="${p.id}"${st?` style="${st}"`:''} title="서류보관함에서 이 환자(${esc(p.name)}) 열기 — 스캔한 서류를 보고 넣습니다">📁</button>`:'';
     const avgCell=`${c.avgMin!=null?`<b style="color:var(--muted)">평균사용</b> ${hm(c.avgMin)} · `:''}
       ${c.selfFull
@@ -2491,13 +2496,15 @@ function docboxClaimKind(p,u){
    rx   이 처방전으로 앞서 청구해 공단부담금 입금까지 확인됐으면 paid(생략) · 전자처방전 등록번호를 적어 둔 처방전이면 e(생략) · 청구 완료만 있으면 claimed(지급 여부 확인) ·
         같은 처방전의 앞 구간은 있는데 청구 완료 표시가 없거나, 차트에 앞 달 자료가 없으면 unknown(낸다 — 이미 냈으면 뺀다) · 그 처방전의 첫 청구면 new(낸다)
    ct   계약한 달(계약 시작일이 이 구간에 든다)이면 1 · 기기 교체로 표준계약서를 다시 쓰는(쓴) 날이 이 구간에 들어도 1(2026-11-23 사용자 "첨부합니다") ·
-        순응 통과 뒤 첫 청구(pass)도 1(2026-12-05 사용자 — 순응 후 새로 쓴 표준계약서), 아니면 0
+        순응 통과 뒤 첫 청구(pass)도 1(2026-12-05 사용자 — 순응 후 새로 쓴 표준계약서) ·
+        📋 처방 기간 연장(재처방)으로 받은 새 처방전의 첫 청구도 1(v2026.12.05.21 — 2026-12-05 밤 사용자 "일단 같이 내자": 재처방 때 새로 쓴 표준계약서 · cts = 새 처방기간 시작일), 아니면 0
+        (압력 변경 재처방은 0 — 계약서를 다시 쓰지 않는다)
         — 그 밖에 계약 내용이 바뀐 달은 차트가 알 수 없어 서류보관함에서 사람이 체크한다
    pay  그 달의 결제 방식: card 면 카드매출전표를 낸다
    bp   이중형이면: 앞서 이중형으로 청구 완료한 다른 처방전이 있으면 re(재처방), 없으면 new(첫 이중형 처방 · 기기 변경으로 본다) · 이중형이 아니면 0 */
 /* (2026-11-24 더함 — 서류보관함 0.4.2 부터 쓴다. 앞 판은 모르는 값을 버린다)
    dv   이 청구에 낼 계약서가 기기 교체로 다시 쓴 것이면 그 기기를 바꾼 날(yyyy-mm-dd), 아니면 0 — 서류보관함이 '기기변경' 단계의 그 계약서를 고른다
-   cts  그 계약서의 계약 날짜(계약기간 시작일 — 따로 적지 않았으면 바꾼 날). dv 가 있을 때 + (v2026.12.05.15) 계약기간이 끝나 새로 쓴 계약서의 계약 날짜(dv 는 0)
+   cts  그 계약서의 계약 날짜(계약기간 시작일 — 따로 적지 않았으면 바꾼 날). dv 가 있을 때 + (v2026.12.05.21) 재처방(처방 기간 연장) 때 새로 쓴 계약서의 계약 날짜 = 새 처방기간 시작일(dv 는 0)
    rxs  이 청구가 쓰는 처방전의 처방기간 시작일 — 처방전이 바뀌는 환자(순응 후 새 처방전 · 압력 변경 재처방)일 때만: 한 달이 처방전별로 나뉘므로 어느 처방전인지 날짜로 알린다
         (v2026.12.05.7: 압력 변경 재처방의 앞 구간에도 앞 처방전의 시작일을 보낸다 — 전에는 뒤 구간에만 보냈다) */
 function docboxClaimHints(p,u,ym){
@@ -2520,11 +2527,13 @@ function docboxClaimHints(p,u,ym){
     const dvs=devCtIn(p,u),dvc=dvs.length?dvs[dvs.length-1]:null;
     /* 순응 통과 뒤 첫 청구(pass)에도 계약서를 낸다(v2026.12.05.12 — 사용자 2026-12-05 "순응후 첫달에는 표준계약서 새로 쓴것도 넣어야 된다고 알고 있거든"):
        순응 후 처방전을 받으면서 표준계약서를 새로 쓴다(서류 앱의 '순응 후 처방전·표준계약서'). 서류보관함은 이 청구에 단계가 '순응후'인 계약서를 고른다(처음 계약서로는 채우지 않는다) */
-    out.ct=((p.rentStart&&u.s&&u.e&&p.rentStart>=u.s&&p.rentStart<=u.e)||dvs.length||docboxClaimKind(p,u)==='pass'||!!ctRenewIn(p,u.s,u.e))?'1':'0';   /* + 계약기간이 끝나 새로 쓴 계약서의 계약 날짜가 든 구간(v2026.12.05.14) */
+    const rnc=rxRenewIn(p,u.s,u.e);   /* 📋 처방 기간 연장으로 받은 새 처방전이 이 구간에서 시작한다 → 그때 새로 쓴 표준계약서도 낸다(v2026.12.05.21) */
+    out.ct=((p.rentStart&&u.s&&u.e&&p.rentStart>=u.s&&p.rentStart<=u.e)||dvs.length||docboxClaimKind(p,u)==='pass'||!!rnc||!!ctRenewIn(p,u.s,u.e))?'1':'0';   /* ctRenewIn 은 꺼져 있다(v2026.12.05.19 — 년수로 세던 계약기간) */
     if(dvc){out.dv=dvc.date;out.cts=(devCtOf(dvc)||{}).start||dvc.date;}
     /* 계약기간이 끝나 새로 쓴 계약서: 그 계약 날짜를 cts 로 알린다(v2026.12.05.15 — 서류보관함 0.4.9 부터 dv=0 과 함께 받는다 · 앞 판은 버린다).
        안 알리면 새 계약서를 아직 안 넣었을 때 옛 순응후 계약서가 '준비됨'으로 채워질 수 있다(서류보관함 세션이 확인). 순응 통과 건에는 보내지 않는다 — 통과일과 계약 날짜가 다른 옛 서류가 빠짐으로 뜨지 않게 */
-    else{const cr=ctRenewIn(p,u.s,u.e);if(cr)out.cts=cr.date;}
+    else{const cr=ctRenewIn(p,u.s,u.e);if(cr)out.cts=cr.date;
+      else if(rnc)out.cts=rnc.date;}   /* 재처방 때 새로 쓴 계약서의 계약 날짜 = 새 처방기간 시작일(서류 앱이 그렇게 만든다) — 서류보관함 0.4.9 부터 dv=0 과 함께 받아 그 날짜의 계약서만 고른다(없으면 빠짐) */
     if(rx.s&&(rxRenewsOf(p).length||rx.changed||rx.next||(u.frozen&&u.snap&&u.snap.rx&&rxChangesOf(p).length)))out.rxs=rx.s;   /* rx.next(v2026.12.05.7): 압력 변경 전 처방전으로 내는 구간도 — 안 보내면 서류보관함이 새 처방전(늦은 것)을 고른다 */
     out.pay=(ov.payMethod||p.payMethod)==='card'?'card':'cash';
     const device=(u.frozen&&u.snap&&u.snap.pat&&u.snap.pat.device)||p.device;
@@ -2752,8 +2761,8 @@ function openClaimView(pid,k){
     :rxL.changed?`<div class="cvaux" style="color:var(--navy)">💊 <b>압력 변경 처방전</b>(${dot(rxL.changed.date)} · ${esc(rxL.changed.from||'?')} → ${esc(rxL.changed.to||'?')})으로 내는 청구입니다 — 그 전날까지의 사용분은 앞 처방전으로, 앞 처방전의 처방기간 그대로 따로 청구합니다.</div>`:'';
   /* ✅ 순응 통과 뒤 첫 청구(v2026.12.05.12): 낼 서류가 다르다 — 순응 후 처방전 · 새로 쓴 표준계약서 · 순응 통과용 사용 보고서 · 이 달 사용 보고서 */
   const passNote=docboxClaimKind(p,u)==='pass'?`<div class="cvaux" style="color:var(--green)">✅ <b>순응 통과 뒤 첫 청구</b>입니다 — 낼 서류가 다른 달과 다릅니다: 순응 후 처방전 · <b>순응 후 새로 쓴 표준계약서</b> · 순응 통과용 사용 보고서(연속 30일) · 이 달 사용 보고서. 공단 화면에 연속 30일 사용기간과 4시간 이상 사용일수도 넣습니다.</div>`:'';
-  const ctrHere=ctRenewIn(p,u.s,u.e);   /* 📄 계약기간이 끝나 새로 쓴 계약서의 계약 날짜가 이 구간에 든다 → 계약서도 낸다 */
-  const ctrNote=ctrHere?`<div class="cvaux" style="color:var(--navy)">📄 <b>표준계약서를 새로 쓴 달</b>입니다(계약 날짜 ${dot(ctrHere.date)} — 계약기간 만료) — 이 청구에 <b>새로 쓴 표준계약서</b>도 냅니다.</div>`:'';
+  const ctrHere=uGet(ov,u.k,'claimed')?null:rxRenewIn(p,u.s,u.e);   /* 📄 재처방(처방 기간 연장)으로 받은 새 처방전이 이 구간에서 시작한다 → 그때 새로 쓴 표준계약서도 낸다(v2026.12.05.21) */
+  const ctrNote=ctrHere?`<div class="cvaux" style="color:var(--navy)">📄 <b>재처방(처방 기간 연장) 뒤 첫 청구</b>입니다(새 처방기간 ${dot(ctrHere.date)} ~ ${dot(ctrHere.end)}) — 새 처방전과 함께 <b>새로 쓴 표준계약서</b>도 냅니다.</div>`:'';
   const rxOut=!u.frozen&&!rxp.pend&&rxS&&rxE&&(u.s<rxS||u.e>rxE);
   /* 업체계약기간: 처방기간과 같다 — 기기 교체로 표준계약서를 다시 썼으면 그 바꾼 날부터(사용자 2026-11-23). 청구 완료 구간은 당시 값 */
   const ctS=(u.frozen&&u.snap)?(u.snap.ctS||rxS):(devCtStartFor(p,u,rxS,rxE)||rxS);
@@ -11945,11 +11954,11 @@ window.__selftest=function(){
         const rP=docboxRosterData().roster.patients,rH=(rP.find(x=>x.i==='H')||{}).devices||[],rA=(rP.find(x=>x.i==='A')||{}).devices||[];
         if(!pl.err&&U.length===3&&U[1].kind==='exc'&&devOn(H,U[0].e).sn==='SN-H'&&devOn(H,U[2].e).sn==='SN-H2'&&devCtIn(H,U[0]).length===0&&devCtIn(H,U[2]).length===1&&devFirstClaimDay(H,'2026-11-12')==='2026-11-15'
           &&h1.ct==='0'&&h1.dv==='0'&&h3.ct==='1'&&h3.dv==='2026-11-12'&&h3.cts==='2026-11-15'&&h3.rxs===''&&devCtStartFor(H,U[2],'2026-05-15','2027-05-14')==='2026-11-15'
-          &&a1.rxs==='2026-05-15'&&a2.rxs==='2026-11-10'&&a2.rx==='new'&&a2.dv==='0'&&hs.rxs===''&&row&&row.dv==='2026-11-12'&&row.cts==='2026-11-15'&&!('rxs' in row)
+          &&a1.rxs==='2026-05-15'&&a1.ct==='0'&&!a1.cts&&a2.rxs==='2026-11-10'&&a2.rx==='new'&&a2.dv==='0'&&a2.ct==='1'&&a2.cts==='2026-11-10'&&hs.rxs===''&&row&&row.dv==='2026-11-12'&&row.cts==='2026-11-15'&&!('rxs' in row)
           &&rH.length===2&&rH[0].sn==='SN-H'&&!('ct' in rH[0])&&rH[1].sn==='SN-H2'&&rH[1].from==='2026-11-12'&&rH[1].ct==='2026-11-15'&&rA.length===1&&!('ct' in rA[0])
           &&rP.every(x=>{const q=state.patients.find(y=>y.id===x.i)||{};return typeof x.device==='string'&&x.device===(DEVICES.includes(q.device)?q.device:'');})
           &&(()=>{const k0=H.device;try{H.device='이중형';const a=docboxRosterData().roster.patients.find(x=>x.i==='H').device;H.device='기타 기기';const b=docboxRosterData().roster.patients.find(x=>x.i==='H').device;H.device='';const c=docboxRosterData().roster.patients.find(x=>x.i==='H').device;return a==='이중형'&&b===''&&c==='';}finally{H.device=k0;}})()
-          &&/&dv=2026-11-12&cts=2026-11-15$/.test(docboxHintQuery(h3))&&/&dv=0&rxs=2026-11-10$/.test(docboxHintQuery(a2)))ok18++;else console.warn('FAIL18-11',pl,U,h1,h3,a1,a2,hs,row,docboxHintQuery(h3),docboxHintQuery(a2));}
+          &&/&dv=2026-11-12&cts=2026-11-15$/.test(docboxHintQuery(h3))&&/&ct=1&/.test(docboxHintQuery(a2))&&/&dv=0&cts=2026-11-10&rxs=2026-11-10$/.test(docboxHintQuery(a2)))ok18++;else console.warn('FAIL18-11',pl,U,h1,h3,a1,a2,hs,row,docboxHintQuery(h3),docboxHintQuery(a2));}
       /* 12: 처방 공백(2026-11-24 사용자 "네") — 앞 처방 종료(11/14) 뒤 11/20 에 시작하는 새 처방전: 11/15~19 는 전액 본인부담 구간(공단 청구 없음 · 현금영수증만) ·
             달을 넘는 공백 · 이미 잠긴 달은 그대로 · 되돌리기 잠금 · 내보내기와 서류보관함 목록에는 줄이 없음 */
       {const K=mk({id:'K'}),L2=mk({id:'L',rxEnd:'2026-10-25'}),N2=mk({id:'N'});state.patients.push(K,L2,N2);
@@ -12433,10 +12442,11 @@ window.__selftest=function(){
       /* 2: 할 일 — 끝났거나 60일 안이면 알림 · 새로 쓴 날을 적으면 사라짐 · 계약한 지 얼마 안 된 환자 · 반납한 환자는 알리지 않음 */
       const ta=td(A),tc=td(C);
       if(ta.length===1&&/끝남/.test(ta[0].text)&&/93일 지남/.test(ta[0].text)&&td(B).length===0&&td(N).length===0&&td(E).length===1&&td(R).length===0&&tc.length===1&&/D-41/.test(tc[0].text))ok31++;else console.warn('FAIL31-2',ta,tc,td(B),td(R));
-      /* 3: 서류보관함에 알림 — 새로 쓴 계약서의 계약 날짜가 든 달의 청구에만 ct=1 · 그 앞 · 뒤 달과 새로 쓰지 않은 환자는 0(처방전 갱신 · 압력 변경에는 내지 않는다) */
+      /* 3: 서류보관함에 알림 — 새로 쓴 계약서의 계약 날짜가 든 달의 청구에만 ct=1 · 그 앞 · 뒤 달과 새로 쓰지 않은 환자는 0 · 압력 변경에는 내지 않는다
+            (v2026.12.05.21: 처방 기간 연장으로 새 처방전이 시작하는 달은 1 — P2 의 2026-06) */
       const U=(q,ym)=>calcPatientMonth(q,ym,getOv(ym,q.id)).units,H=(q,ym)=>docboxClaimHints(q,U(q,ym)[0],ym);
       const P2=mk({id:'P2',rxChanges:[{date:'2026-11-10',from:'4-20',to:'6-12'}],rxRenews:[{date:'2026-06-01',end:'2027-05-31',pS:'2025-06-01',pE:'2026-05-31'}]});state.patients.push(P2);
-      if(H(B,'2026-11').ct==='1'&&H(B,'2026-11').dv==='0'&&H(B,'2026-11').cts==='2026-11-12'&&docboxHintQuery(H(B,'2026-11')).includes('&cts=2026-11-12')&&!H(B,'2026-10').cts&&!H(A,'2026-11').cts&&docboxClaimList('2026-11').claims.find(x=>x.i==='B').cts==='2026-11-12'&&H(B,'2026-10').ct==='0'&&H(B,'2026-12').ct==='0'&&H(A,'2026-11').ct==='0'&&U(P2,'2026-11').length===2&&docboxClaimHints(P2,U(P2,'2026-11')[1],'2026-11').ct==='0'&&H(P2,'2026-06').ct==='0'&&!!ctRenewIn(B,'2026-11-01','2026-11-30')&&!ctRenewIn(B,'2026-12-01','2026-12-31'))ok31++;else console.warn('FAIL31-3',H(B,'2026-11'),H(B,'2026-10'),H(A,'2026-11'),H(P2,'2026-06'));
+      if(H(B,'2026-11').ct==='1'&&H(B,'2026-11').dv==='0'&&H(B,'2026-11').cts==='2026-11-12'&&docboxHintQuery(H(B,'2026-11')).includes('&cts=2026-11-12')&&!H(B,'2026-10').cts&&!H(A,'2026-11').cts&&docboxClaimList('2026-11').claims.find(x=>x.i==='B').cts==='2026-11-12'&&H(B,'2026-10').ct==='0'&&H(B,'2026-12').ct==='0'&&H(A,'2026-11').ct==='0'&&U(P2,'2026-11').length===2&&docboxClaimHints(P2,U(P2,'2026-11')[1],'2026-11').ct==='0'&&H(P2,'2026-06').ct==='1'&&H(P2,'2026-06').cts==='2026-06-01'&&H(P2,'2026-07').ct==='0'&&!!ctRenewIn(B,'2026-11-01','2026-11-30')&&!ctRenewIn(B,'2026-12-01','2026-12-31'))ok31++;else console.warn('FAIL31-3',H(B,'2026-11'),H(B,'2026-10'),H(A,'2026-11'),H(P2,'2026-06'));
       /* 4: 계약기간(년)을 설정에서 바꾸면 그대로 따른다 · 0 · 빈 값 · 이상한 값이면 기능이 꺼진다(알림 · 지난 기록의 줄 · 서류 앱에 보내는 종료일 없음) */
       state.settings.contractYears=3;const a3=ctNow(A).end;
       state.settings.contractYears='x';const offX=ctNow(A)===null&&td(A).length===0&&docsPayload(N,{phase:'post',rxDate:'2026-12-20'}).contractEnd===undefined&&!chartAutoItems(A).some(x=>x.ed==='ctr');
@@ -12505,11 +12515,21 @@ window.__selftest=function(){
           &&!pl.err&&pl.ops.renew&&pl.ops.renew.date==='2026-12-01'&&pl.ops.period.end==='2027-05-31'&&pl.rx.type==='ext'
           &&!pl2.err&&pl2.ops.renew.date==='2026-11-10'&&pl2.ops.rxc&&pl2.ops.rxc.date==='2026-11-10'&&pl2.ops.rxc.to==='5-12')ok32++;
         else console.warn('FAIL32-6',d1,d2,d3,pl,pl2);}
+      /* 7: 재처방 때 새로 쓴 표준계약서를 그 청구에 낸다(v2026.12.05.21 — 사용자 "일단 같이 내자") — 새 처방전이 시작하는 구간에만 ct=1 · cts = 새 처방기간 시작일(dv 는 0) ·
+            그 앞 구간 · 다음 달 · 압력 변경 재처방은 0 · 서류보관함에 보내는 청구 목록의 줄에도 실림 · 월별 청구의 '📄 새 계약서' 표시는 청구완료하면 사라짐 */
+      {const U=(q,ym)=>calcPatientMonth(q,ym,getOv(ym,q.id)).units,HH=(q,ym,i)=>docboxClaimHints(q,U(q,ym)[i||0],ym);
+        const R1=mk({id:'R1',rxStart:'2026-11-10',rxEnd:'2027-05-09',rxRenews:[{date:'2026-11-10',end:'2027-05-09',pS:'2026-05-10',pE:'2026-11-09',split:1}]}),R2=mk({id:'R2',rxChanges:[{date:'2026-11-10',from:'4-20',to:'6-12'}]});
+        state.patients.push(R1,R2);
+        const u1=U(R1,'2026-11'),h0=HH(R1,'2026-11',0),h1=HH(R1,'2026-11',1),hD=HH(R1,'2026-12',0),p1=HH(R2,'2026-11',1),row=docboxClaimList('2026-11').claims.find(x=>x.i==='R1'&&x.k===u1[1].k);
+        const rn=rxRenewIn(R1,'2026-11-10','2026-11-30');
+        if(u1.length===2&&u1[1].s==='2026-11-10'&&h0.ct==='0'&&!h0.cts&&h1.ct==='1'&&h1.cts==='2026-11-10'&&h1.dv==='0'&&h1.rxs==='2026-11-10'&&hD.ct==='0'&&!hD.cts&&p1.ct==='0'&&!p1.cts
+          &&row&&row.ct==='1'&&row.cts==='2026-11-10'&&rn&&rn.date==='2026-11-10'&&rxRenewIn(R1,'2026-11-01','2026-11-09')===null&&rxRenewIn(R2,'2026-11-01','2026-11-30')===null&&rxRenewIn(R1,'','')===null)ok32++;
+        else console.warn('FAIL32-7',u1,h0,h1,hD,p1,row,rn);}
     }catch(e){console.warn('FAIL32-x',e);}
     finally{state=saved;}
   }
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/7 · 압력 변경 처방기간 ${ok26}/8 · 서류함 평균시간 ${ok27}/5 · 잠긴 달 평균시간 ${ok28}/5 · 통과 첫 청구 계약서 ${ok29}/2 · 마스크 종류 ${ok30}/5 · 계약기간 ${ok31}/5 · 재처방 서류 ${ok32}/6 · 문자 ${ok15}/13`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/7 · 압력 변경 처방기간 ${ok26}/8 · 서류함 평균시간 ${ok27}/5 · 잠긴 달 평균시간 ${ok28}/5 · 통과 첫 청구 계약서 ${ok29}/2 · 마스크 종류 ${ok30}/5 · 계약기간 ${ok31}/5 · 재처방 서류 ${ok32}/7 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };
