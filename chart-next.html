@@ -973,7 +973,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.7';
+const APP_VERSION='2026.12.05.8';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -1954,7 +1954,7 @@ function renderMonth(){
       return cd?`<td class="stk stk2" style="white-space:nowrap"><button class="badge tgl b20" data-act="unclaim" data-k="${k}" data-id="${p.id}" title="공단 청구 완료 ${esc(cd)} — 당시 값으로 고정됨. 누르면 해제(확인창)">✓ 청구완료 ${cd.slice(5).replace('-','.')}</button>${uu&&uu.diff?` <span class="badge warn" title="현재 계산: 본인 ${won(uu.live.bonin)} / 공단 ${won(uu.live.gong)} / 총 ${won(uu.live.total)} · ${uu.live.days}일 — 청구 당시 값과 다름">⚠️ 현재와 다름</span>`:''}</td>`
                :`<td class="stk stk2"><button class="btn sm" data-act="claimDone" data-k="${k}" data-id="${p.id}" title="건강보험공단 요양비 청구를 마쳤을 때 표시 (확인창이 한 번 더 뜹니다) — 표시하면 이 구간의 금액·기간이 당시 값으로 고정됩니다">청구완료</button></td>`;
     };
-    const avgHtml=`      ${c.units.some(u=>u.phase==='post')?`<span class="avgwrap" title="순응 후 월평균 사용시간 — 직접 입력(h:mm 또는 분). 비우면 LMTS 값${c.avgLmts!=null?` ${hm(c.avgLmts)}`:'(없음)'}. 2시간 미만이면 그 달 요양비 미지급(전액 본인부담)">⏱<input class="inline avgin${c.avgSrc==='manual'?' on':''}" value="${c.avgSrc==='manual'?hmColon(c.avgMin):''}" placeholder="${c.avgLmts!=null?hmColon(c.avgLmts):'h:mm'}" data-f="avgMinManual" data-id="${p.id}"${docLock?' disabled':''}>${c.avgSrc==='manual'?`<span class="badge warn" title="수동 입력값 사용 중${c.avgLmts!=null?` · LMTS ${hm(c.avgLmts)}`:''}">수동</span>`:''}${avgGapBadge({p,c})}</span>`:''}
+    const avgHtml=`      ${c.units.some(u=>u.phase==='post')?`<span class="avgwrap" title="순응 후 월평균 사용시간 — 직접 입력(h:mm 또는 분). 비우면 LMTS 값${c.avgLmts!=null?` ${hm(c.avgLmts)}`:'(없음)'}. 2시간 미만이면 그 달 요양비 미지급(전액 본인부담)">⏱<input class="inline avgin${c.avgSrc==='manual'?' on':''}" value="${c.avgSrc==='manual'?hmColon(c.avgMin):''}" placeholder="${c.avgLmts!=null?hmColon(c.avgLmts):'h:mm'}" data-f="avgMinManual" data-id="${p.id}"${docLock?' disabled':''}>${c.avgSrc==='manual'?`<span class="badge warn" title="수동 입력값 사용 중${c.avgLmts!=null?` · LMTS ${hm(c.avgLmts)}`:''}">수동</span>`:''}${avgGapBadge({p,c})}${docboxAvgSlot(ym,{p,ov,c})}</span>`:''}
     `;
     const segsHtml = c.byDate ? `<div class="segchips">
       ${c.units.map(u=>`<span class="badge ${u.kind==='exc'?'exc':(u.phase==='pre'?'b50':'b20')}" title="${u.s}~${u.e}${u.kind==='exc'?(u.priv?' 개인사용(전액 본인부담 · 공단 청구 없음)':u.gap?' 처방 공백(처방전이 없는 날 · 전액 본인부담)':' 해외 체류(개인사용 100%)'):(u.rxSplit?` · 압력 ${pressureAt(p,u.s)}${u.rxNew?' (재처방)':''}`:'')+(u.devSplit?` · S/N ${esc(devOn(p,u.e).sn||'—')}${u.devNew?' (기기 교체 뒤)':''}`:'')}">${u.kind==='exc'?excKo(u):(u.phase==='pre'?'순응중':'순응후')}${uTag(u)} ${u.kind==='exc'?'100%':Math.round(u.rate*100)+'%'} ${u.days}일</span>`).join(' ')}
@@ -2082,6 +2082,7 @@ function renderMonth(){
     </tr></tfoot>`:''}`;
   fixMonthSticky();
   docboxMonthSchedule(ym);
+  docboxAvgSchedule(ym);   /* 📁 평균 사용시간이 빈 환자: 서류보관함이 월 보고서에서 읽은 값을 단추로(v2026.12.05.8) */
   $('#monthChips').innerHTML=`
     ${TODO_DEFS.filter(d=>d[0]!=='docs'||docboxMonthOn(ym)).map(([k,label,color])=>{const n=rowsAll.filter(r=>todoHit(r,k)).length;
       const rc=(k==='miss'||k==='need')?reasonCounts(k):[];
@@ -2136,6 +2137,11 @@ $('#monthTable').addEventListener('click',e=>{
   if(cb){openClaimView(cb.dataset.id,Number(cb.dataset.k||0));return;}
   const dx=e.target.closest('button[data-act="dbxOpen"]');
   if(dx){docboxMonthOpen(dx.dataset.id,Number(dx.dataset.k||1));return;}
+  const da=e.target.closest('button[data-act="dbxAvg"]');   /* 📁 서류보관함이 읽은 평균 사용시간을 ⏱ 칸에 넣는다 — 직접 넣은 것과 같다 */
+  if(da){const m=Number(da.dataset.m),id=da.dataset.id;
+    if(!Number.isInteger(m)||m<0||m>1440)return;
+    if(ovDocLocked(getOv(curYM(),id))){monthLockMsg(curYM(),id);return;}
+    setOv(curYM(),id,{avgMinManual:String(m)});renderMonth();return;}
   const ab=e.target.closest('button[data-act="abroad"]');
   if(ab){openAbroadPicker(ab.dataset.id);return;}
   const cd=e.target.closest('button[data-act="claimDone"],button[data-act="unclaim"]');
@@ -2476,6 +2482,85 @@ async function docboxClaimState(p,kind,ym,hints){
     const mark={ok:['✓','var(--green)'],check:['확인','#b45309'],missing:['빠짐','var(--red)']};
     now.innerHTML=b.items.map(x=>{const m=mark[x.state]||['?','var(--muted)'];return `<span style="white-space:nowrap">${esc(x.name)} <b style="color:${m[1]}">${m[0]}</b></span>`;}).join('<span class="hint"> · </span>');
   }catch(e){}
+}
+/* ═══ 📁 평균 사용시간을 서류보관함에서 가져오기 (v2026.12.05.8 — 사용자 2026-12-05 "1번으로 해줘")
+   서류보관함 0.4.7 부터 사용 보고서의 첫 쪽에서 평균 사용시간 · 4시간 이상 사용일수를 읽어 두고(§8-13), GET /api/chart/claimset 의 답에
+   reports:[{use,from,to,days,avgMin,avg}] 로 실어 준다(use: claim 그 달 월 청구용 · compliance 순응 통과용 · renewal 재처방용. 값과 기간만 — 이름 · 서류 번호 없음).
+   차트는 순응후 평균 사용시간이 비었거나 0 인 환자(avgGapOf — 이중형은 USB 보고서의 시간을 손으로 넣는다)에게만 묻고, **단추로만 보여 준다** — 사람이 눌러야 들어간다.
+   들어간 값은 ⏱ 칸에 직접 넣은 것과 같다(ov.avgMinManual). 청구 입력값의 기준은 차트다 — 서류보관함의 값은 보고서에서 읽어 둔 값일 뿐이고, 스캔본은 틀리게 읽혔을 수 있다.
+   실험실의 서류함 연동을 켠 곳에서만 · 크롬이 아직 묻지 않았거나 막은 곳에서는 저절로 두드리지 않는다(단추를 눌렀을 때만).
+   월별 청구의 목록(docboxClaimList)은 공단부담이 0 인 구간을 빼므로(0시간 = 전액 본인부담인 달이 바로 그렇다) 그 답에 기대지 않고 환자마다 따로 묻는다.
+   st: ok 값 있음 · none 월 보고서는 있는데 평균을 못 읽음 · norep 그 달 월 보고서가 없음 · many 보고서마다 값이 다름 · nopatient 서류보관함에 없는 환자 · old 앞 판(0.4.6 까지) · ask 크롬이 묻기 전 · down 못 이음 ═══ */
+function docboxAvgRead(b){
+  if(!b||!b.found)return {st:'nopatient'};
+  if(b.reports===undefined)return {st:'old'};
+  const rs=(Array.isArray(b.reports)?b.reports:[]).filter(x=>x&&x.use==='claim');
+  if(!rs.length)return {st:'norep'};
+  const ok=rs.filter(x=>x.avgMin!=null&&x.avgMin!==''&&Number.isInteger(Number(x.avgMin))&&Number(x.avgMin)>=0&&Number(x.avgMin)<=1440);   /* 0 은 값이다(하루도 안 씀) · 24시간을 넘는 값은 버린다 */
+  if(!ok.length)return {st:'none',from:isYmd(rs[0].from)?rs[0].from:'',to:isYmd(rs[0].to)?rs[0].to:''};
+  if(new Set(ok.map(x=>Number(x.avgMin))).size>1)return {st:'many'};
+  const x=ok[0];
+  return {st:'ok',avgMin:Number(x.avgMin),from:isYmd(x.from)?x.from:'',to:isYmd(x.to)?x.to:''};
+}
+const docboxAvg={ym:'',map:{},busy:false,timer:null,off:0};
+const docboxAvgOf=(ym,pid)=>(labOn('docbox')&&docboxAvg.ym===ym&&docboxAvg.map[pid])||null;
+/* ids 의 환자에게 그 달 월 보고서의 평균을 묻는다 — 방금(30초 안) 물은 환자는 다시 묻지 않는다. force = 사람이 단추를 눌렀다(허락 창이 떠도 된다) */
+async function docboxAvgSync(ym,ids,force){
+  const A=docboxAvg;
+  if(!state||!labOn('docbox')||A.busy||!ids||!ids.length)return A.ym===ym?'ok':'off';
+  if(A.ym!==ym){A.ym=ym;A.map={};A.off=0;}
+  const now=Date.now();
+  if(!force&&A.off&&now<A.off){for(const id of ids)if(!A.map[id])A.map[id]={st:'down',at:now};return 'wait';}   /* 방금 못 이었다 — 한동안 다시 두드리지 않는다(단추로는 된다) */
+  A.busy=true;
+  try{
+    const rows=monthRows(ym);
+    if(!force&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){const perm=await docboxPermission();
+      if(perm==='denied'||perm==='prompt'){A.off=now+60000;for(const id of ids)if(!A.map[id]||A.map[id].st==='down')A.map[id]={st:'ask',at:now};return 'ask';}}
+    for(const id of ids){
+      const old=A.map[id];
+      if(!force&&old&&old.st!=='ask'&&old.st!=='down'&&now-old.at<30000)continue;
+      const r=rows.find(x=>x.p.id===id);if(!r)continue;
+      const u=r.c.units.find(x=>x.kind!=='exc'&&x.phase==='post');if(!u)continue;
+      let timer=null,v;
+      try{
+        const ac=(typeof AbortController==='function')?new AbortController():null;
+        if(ac)timer=setTimeout(()=>{try{ac.abort();}catch(e){}},8000);
+        const res=await fetch(`${DOCBOX}/api/chart/claimset?c=${encodeURIComponent(r.p.mgmtCode||'')}&i=${encodeURIComponent(r.p.id)}&kind=${docboxClaimKind(r.p,u)}&month=${ym}`,{cache:'no-store',...(ac?{signal:ac.signal}:null)});
+        v=res.ok?docboxAvgRead(await res.json()):{st:'down'};
+      }catch(e){v={st:'down'};}
+      finally{clearTimeout(timer);}
+      if(A.ym!==ym)return 'off';   /* 그 사이 다른 달을 물었다 */
+      A.map[id]={...v,at:Date.now()};
+      if(v.st==='down'){A.off=Date.now()+60000;for(const z of ids)if(!A.map[z])A.map[z]={st:'down',at:Date.now()};break;}   /* 꺼져 있다 — 남은 환자는 두드리지 않는다 */
+      if(v.st==='old'){A.off=Date.now()+300000;for(const z of ids)if(!A.map[z])A.map[z]={st:'old',at:Date.now()};break;}     /* 앞 판 — 5분 뒤에 다시 본다 */
+    }
+    return 'ok';
+  }finally{A.busy=false;}
+}
+/* 월별 청구의 ⏱ 칸 옆: 값이 있으면 [📁 5:12] — 누르면 그 칸에 넣는다(잠긴 달은 보여만 준다) */
+function docboxAvgChip(ym,pid){
+  const v=docboxAvgOf(ym,pid);if(!v||v.st!=='ok')return '';
+  const per=(v.from&&v.to)?` (보고서 기간 ${v.from.slice(5)} ~ ${v.to.slice(5)})`:'';
+  return `<button class="badge tgl" data-act="dbxAvg" data-id="${esc(pid)}" data-m="${v.avgMin}" style="background:#eff6ff;color:var(--navy);margin-left:4px;white-space:nowrap" title="서류보관함이 이 달 사용 보고서에서 읽은 평균 사용시간 ${hmColon(v.avgMin)}${per} — 누르면 이 칸에 넣습니다. 보고서와 같은 값인지 확인하세요(스캔한 보고서는 틀리게 읽혔을 수 있습니다)">📁 ${hmColon(v.avgMin)}</button>`;
+}
+const docboxAvgSlot=(ym,r)=>(labOn('docbox')&&avgGapOf(r))?`<span class="dbxavg" data-dbxavg="${esc(r.p.id)}">${docboxAvgChip(ym,r.p.id)}</span>`:'';
+function docboxAvgPaint(ym){
+  if(curYM()!==ym)return;
+  document.querySelectorAll('#monthTable .dbxavg').forEach(el=>{el.innerHTML=docboxAvgChip(ym,el.dataset.dbxavg||'');});
+  try{fixMonthSticky();}catch(e){}
+}
+function docboxAvgSchedule(ym){
+  if(!labOn('docbox'))return;
+  clearTimeout(docboxAvg.timer);
+  docboxAvg.timer=setTimeout(()=>{
+    try{
+      const tab=document.querySelector('#tabs button.on');
+      if(!state||curYM()!==ym||!tab||tab.dataset.tab!=='month')return;
+      const ids=monthRows(ym).filter(r=>avgGapOf(r)&&!ovDocLocked(r.ov)).map(r=>r.p.id);
+      if(!ids.length)return;
+      docboxAvgSync(ym,ids).then(()=>docboxAvgPaint(ym)).catch(()=>{});
+    }catch(e){}
+  },900);
 }
 /* ---------- 📁 그 달 청구 목록 → 서류보관함 (v2026.11.20.1, 서류보관함 0.4.0 부터) ----------
    [월별 청구]를 열면 그 달의 **청구 건 목록**을 서류보관함에 보낸다 → 서류보관함이 건마다 낼 서류 · 빠진 서류를 붙여 '청구 점검표'를 만든다.
@@ -4184,6 +4269,24 @@ function avgGapDialog(ym,ids,what){
       if(g)return `<span class="badge warn">${g.kind==='zero'?'0시간 — 확인 필요':'비어 있음'}</span>`;
       const m=r.c.avgMin;
       return `<span class="badge b20">✓ ${hmColon(m)} (${m}분)</span>`+((m!=null&&m<minM)?` <span class="hint">${minM}분 미만</span>`:(r.c.selfFull?` <span class="hint" style="color:var(--red)">아직 전액 본인부담 — 월별 청구의 100% 지정을 확인하세요</span>`:''));};
+    /* 📁 서류보관함이 그 달 월 보고서에서 읽은 평균 사용시간(v2026.12.05.8) — 단추로만. 눌러야 들어간다 */
+    const dbxOn=labOn('docbox');
+    const dbxTxt=r=>{if(!dbxOn)return '';
+      const v=docboxAvgOf(ym,r.p.id),lock=ovDocLocked(r.ov),per=v&&v.from&&v.to?` <span style="color:var(--muted)">(보고서 ${esc(v.from.slice(5))} ~ ${esc(v.to.slice(5))})</span>`:'';
+      const again=`<button class="btn sm ag-dbxget" style="margin-left:4px">📁 다시 찾기</button>`;
+      if(!v)return '📁 서류보관함에서 찾는 중…';
+      if(v.st==='ok'){
+        if(lock)return `📁 서류보관함 <b>${hmColon(v.avgMin)}</b>${per}`;
+        if(r.c.avgSrc==='manual')return Number(r.c.avgMin)===v.avgMin?`📁 서류보관함의 값과 같습니다 ✓${per}`
+          :`<span style="color:#b45309">⚠️ 서류보관함 <b>${hmColon(v.avgMin)}</b> — 지금 넣은 값과 다릅니다</span>${per} <button class="btn sm ag-dbxuse" data-m="${v.avgMin}">서류보관함 값으로</button>`;
+        return `<button class="btn sm ag-dbxuse" data-m="${v.avgMin}" title="서류보관함이 이 달 사용 보고서에서 읽은 평균 사용시간입니다 — 보고서와 같은 값인지 확인하고 누르세요">📁 서류보관함 ${hmColon(v.avgMin)} 넣기</button>${per}`;}
+      if(v.st==='none')return `📁 서류보관함의 이 달 사용 보고서에서 평균 사용시간을 읽지 못했습니다 — 보고서를 보고 넣어 주세요${again}`;
+      if(v.st==='norep')return `📁 서류보관함에 이 달 사용 보고서가 아직 없습니다${again}`;
+      if(v.st==='many')return `📁 서류보관함의 이 달 보고서마다 평균이 다릅니다 — 보고서를 보고 넣어 주세요${again}`;
+      if(v.st==='nopatient')return '📁 서류보관함에 아직 없는 환자입니다';
+      if(v.st==='old')return '📁 지금 깔린 서류보관함은 평균 사용시간을 알려 주지 않는 판입니다(0.4.7 부터)';
+      if(v.st==='ask')return `<button class="btn sm ag-dbxget">📁 서류보관함에서 찾기</button>`;
+      return `📁 서류보관함에 연결하지 못했습니다${again}`;};
     const rowHtml=r=>{const bp=r.p.device==='이중형',lock=ovDocLocked(r.ov);
       return `<tr data-id="${esc(r.p.id)}"${bp?' style="background:#fff3e0"':''}>
         <td><b>${esc(r.p.name)}</b> <span class="hint">${esc(r.p.mgmtCode||'')}</span></td>
@@ -4193,7 +4296,7 @@ function avgGapDialog(ym,ids,what){
         <td class="ag-calc">${calcTxt(r)}</td>
         <td style="white-space:normal">${lock?`<span class="hint" title="이 달은 ${esc(monthLockWhy(ym,r.p.id))}가 기록되어 잠겨 있습니다 — 고치려면 월별 청구에서 그 달의 승인번호를 먼저 지우고, 영수증 · 계산서를 다시 발행해야 합니다">🔒 ${esc(monthLockWhy(ym,r.p.id))} — 잠김</span>`
           :`<span style="white-space:nowrap"><input class="inline ag-in" style="width:5.2rem" placeholder="h:mm" value="${r.c.avgSrc==='manual'?hmColon(r.c.avgMin):''}"> <button class="btn sm ag-zero" title="실제로 한 번도 쓰지 않은 달이면 누르세요 — 0시간을 직접 넣은 것으로 적고 다시 묻지 않습니다">안 쓴 달(0)</button></span>`}
-          <div class="ag-st" style="margin-top:4px">${stTxt(r)}</div></td></tr>`;};
+          <div class="ag-st" style="margin-top:4px">${stTxt(r)}</div><div class="ag-dbx hint" style="margin-top:3px;line-height:1.6">${dbxTxt(r)}</div></td></tr>`;};
     const rs0=ids.map(rowOf).filter(Boolean).sort((a,b)=>(b.p.device==='이중형')-(a.p.device==='이중형'));
     $('#dlgHost').innerHTML=`<div class="modalBack" id="agBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:860px;max-width:96vw">
       <h3>⏱ 순응후 사용시간 확인 — ${ym.replace('-','년 ')}월 ${rs0.length}명</h3>
@@ -4203,10 +4306,18 @@ function avgGapDialog(ym,ids,what){
       <div class="actions" style="justify-content:space-between;align-items:center"><button class="btn" id="agCancel">그만두기</button><span id="agFoot"></span></div></div></div>`;
     const done=v=>{$('#dlgHost').innerHTML='';if(changed){try{renderAll();}catch(e){console.error('사용시간 확인 뒤 화면 그리기 오류',e);}}finish(v);};
     const paintFoot=()=>{const f=$('#agFoot');if(!f)return;const left=ids.map(rowOf).filter(r=>r&&avgGapOf(r)).length;
-      f.innerHTML=left?`<span class="hint" style="margin-right:8px">아직 ${left}명 남음</span><button class="btn danger" id="agGo">남은 ${left}명은 그대로 두고 ${esc(what)}</button>`:`<button class="btn primary" id="agGo">${esc(what)}</button>`;
-      $('#agGo').onclick=()=>done(true);};
+      /* 서류보관함의 값이 있는데 아직 비어 있는 환자가 둘 이상이면 한 번에 넣는 단추 */
+      const fillable=dbxOn?ids.map(rowOf).filter(r=>r&&avgGapOf(r)&&!ovDocLocked(r.ov)&&(docboxAvgOf(ym,r.p.id)||{}).st==='ok'):[];
+      f.innerHTML=(fillable.length>1?`<button class="btn" id="agDbxAll" style="margin-right:8px" title="서류보관함이 월 보고서에서 읽은 평균 사용시간을 빈 칸에 모두 넣습니다 — 넣은 뒤 값을 한 번 훑어보세요">📁 서류보관함 값 ${fillable.length}명 모두 넣기</button>`:'')
+        +(left?`<span class="hint" style="margin-right:8px">아직 ${left}명 남음</span><button class="btn danger" id="agGo">남은 ${left}명은 그대로 두고 ${esc(what)}</button>`:`<button class="btn primary" id="agGo">${esc(what)}</button>`);
+      $('#agGo').onclick=()=>done(true);
+      if($('#agDbxAll'))$('#agDbxAll').onclick=()=>{for(const r of fillable){const v=docboxAvgOf(ym,r.p.id);if(!v||v.st!=='ok')continue;const tr=[...document.querySelectorAll('#agBody tr')].find(t=>t.dataset.id===r.p.id),inp=tr&&tr.querySelector('.ag-in');if(inp){inp.value=hmColon(v.avgMin);inp.classList.remove('bad');}save(r.p.id,v.avgMin);}};};
     const paint=id=>{const tr=[...document.querySelectorAll('#agBody tr')].find(t=>t.dataset.id===id),r=rowOf(id);
-      if(tr&&r){tr.querySelector('.ag-calc').innerHTML=calcTxt(r);tr.querySelector('.ag-st').innerHTML=stTxt(r);}paintFoot();};
+      if(tr&&r){tr.querySelector('.ag-calc').innerHTML=calcTxt(r);tr.querySelector('.ag-st').innerHTML=stTxt(r);const dx=tr.querySelector('.ag-dbx');if(dx)dx.innerHTML=dbxTxt(r);}paintFoot();};
+    const dbxOpen=()=>!!document.querySelector(`#agBack[data-mark="${mark}"]`);
+    const dbxGo=(force,n)=>{if(!dbxOn||!dbxOpen())return;
+      if(docboxAvg.busy&&(n||0)<20){setTimeout(()=>dbxGo(force,(n||0)+1),500);return;}   /* 월별 청구 화면이 같은 것을 묻는 중이면 끝난 뒤에 */
+      docboxAvgSync(ym,ids,force).then(()=>{if(!dbxOpen())return;for(const id of ids){if(docboxAvg.ym===ym&&!docboxAvg.map[id])docboxAvg.map[id]={st:'down',at:Date.now()};paint(id);}}).catch(()=>{});};
     const save=(id,m)=>{if(!state||ovDocLocked(getOv(ym,id)))return;setOv(ym,id,{avgMinManual:m==null?null:String(m)});changed=true;paint(id);};
     $('#agBody').addEventListener('change',e=>{const el=e.target;if(!el.classList||!el.classList.contains('ag-in'))return;
       const v=el.value.trim(),m=v===''?null:parseHM(v);
@@ -4215,9 +4326,15 @@ function avgGapDialog(ym,ids,what){
     $('#agBody').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('ag-in'))e.target.blur();});
     $('#agBody').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.ag-zero');if(!b)return;
       const tr=b.closest('tr'),inp=tr.querySelector('.ag-in');if(inp){inp.value='0:00';inp.classList.remove('bad');}save(tr.dataset.id,0);});
+    $('#agBody').addEventListener('click',e=>{   /* 📁 서류보관함 값 넣기 · 다시 찾기 */
+      const g=e.target.closest&&e.target.closest('.ag-dbxget');if(g){for(const el of document.querySelectorAll('#agBody .ag-dbx'))if(el.querySelector('.ag-dbxget'))el.textContent='📁 서류보관함에서 찾는 중…';dbxGo(true);return;}
+      const b=e.target.closest&&e.target.closest('.ag-dbxuse');if(!b)return;
+      const m=Number(b.dataset.m),tr=b.closest('tr'),inp=tr.querySelector('.ag-in');if(!Number.isInteger(m)||m<0||m>1440)return;
+      if(inp){inp.value=hmColon(m);inp.classList.remove('bad');}save(tr.dataset.id,m);});
     $('#agCancel').onclick=()=>done(false);
     $('#agBack').onclick=e=>{if(e.target.id==='agBack')done(false);};
     paintFoot();
+    dbxGo(false);
   });
 }
 /* ===== LMTS 순응중 관리 가져오기 =====
@@ -11756,8 +11873,32 @@ window.__selftest=function(){
     }catch(e){console.warn('FAIL26-x',e);}
     finally{state=saved;}
   }
+  /* ── 📁 서류보관함이 월 보고서에서 읽은 평균 사용시간 (v2026.12.05.8) — 답 읽기 ── */
+  let ok27=0;
+  try{
+    const R=docboxAvgRead,rp=(use,avgMin,from,to)=>({use,from:from||'2026-11-01',to:to||'2026-11-30',days:null,avgMin,avg:avgMin==null?'':hmColon(avgMin)});
+    /* 1: 없는 환자 · 앞 판(reports 칸이 없음) · 그 달 월 보고서 없음(빈 목록 · 순응 통과용만) */
+    if(R(null).st==='nopatient'&&R({found:false,reports:[rp('claim',312)]}).st==='nopatient'&&R({found:true,items:[]}).st==='old'&&R({found:true,reports:[]}).st==='norep'&&R({found:true,reports:null}).st==='norep'&&R({found:true,reports:[rp('compliance',400)]}).st==='norep')ok27++;else console.warn('FAIL27-1');
+    /* 2: 월 청구용 보고서의 평균 — 분으로 · 기간과 함께 · 순응 통과용 보고서의 값은 쓰지 않는다 */
+    const a=R({found:true,reports:[rp('compliance',400,'2026-10-01','2026-10-30'),rp('claim',312)]});
+    if(a.st==='ok'&&a.avgMin===312&&a.from==='2026-11-01'&&a.to==='2026-11-30'&&hmColon(a.avgMin)==='5:12')ok27++;else console.warn('FAIL27-2',a);
+    /* 3: 0 은 값이다 · 못 읽은 값(null · 빈 글)은 '없음' · 24시간을 넘거나 음수 · 숫자가 아닌 값은 버린다 */
+    if(R({found:true,reports:[rp('claim',0)]}).st==='ok'&&R({found:true,reports:[rp('claim',0)]}).avgMin===0&&R({found:true,reports:[rp('claim',null)]}).st==='none'&&R({found:true,reports:[{use:'claim',avgMin:''}]}).st==='none'
+      &&R({found:true,reports:[rp('claim',1441)]}).st==='none'&&R({found:true,reports:[rp('claim',-5)]}).st==='none'&&R({found:true,reports:[{use:'claim',avgMin:'5:12'}]}).st==='none'&&R({found:true,reports:[{use:'claim',avgMin:'312'}]}).avgMin===312)ok27++;else console.warn('FAIL27-3');
+    /* 4: 그 달 보고서가 여럿 — 값이 같으면 그 값, 다르면 넣지 않는다 · 읽힌 것 하나와 못 읽은 것 하나면 읽힌 값 */
+    if(R({found:true,reports:[rp('claim',312),rp('claim',312)]}).st==='ok'&&R({found:true,reports:[rp('claim',312),rp('claim',300)]}).st==='many'&&R({found:true,reports:[rp('claim',null),rp('claim',280)]}).avgMin===280)ok27++;else console.warn('FAIL27-4');
+    /* 5: 단추는 실험실의 서류함 연동을 켰고 값이 있을 때만 · 꺼져 있으면 아무것도 그리지 않는다 */
+    const saved=state,sA={ym:docboxAvg.ym,map:docboxAvg.map};
+    try{
+      state={settings:{prices,labs:{docbox:true},users:[],rule2h:{enabled:false}},months:{},notes:[],hist:[],devices:[],devLogs:[],patients:[]};
+      docboxAvg.ym='2026-11';docboxAvg.map={A:{st:'ok',avgMin:312,from:'2026-11-01',to:'2026-11-30',at:1},B:{st:'none',at:1}};
+      const on=docboxAvgChip('2026-11','A'),none=docboxAvgChip('2026-11','B'),other=docboxAvgChip('2026-10','A');
+      state.settings.labs={};const off=docboxAvgChip('2026-11','A');
+      if(/data-act="dbxAvg"/.test(on)&&/data-m="312"/.test(on)&&/📁 5:12/.test(on)&&none===''&&other===''&&off==='')ok27++;else console.warn('FAIL27-5',on,none,other,off);
+    }finally{state=saved;docboxAvg.ym=sA.ym;docboxAvg.map=sA.map;}
+  }catch(e){console.warn('FAIL27-x',e);}
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/5 · 압력 변경 처방기간 ${ok26}/8 · 문자 ${ok15}/13`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/5 · 압력 변경 처방기간 ${ok26}/8 · 서류함 평균시간 ${ok27}/5 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };
