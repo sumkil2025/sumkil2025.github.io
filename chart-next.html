@@ -973,7 +973,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.1';
+const APP_VERSION='2026.12.05.2';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -2904,7 +2904,7 @@ function renderPatients(){
       ${cell('rrn',`<td><input class="inline ${p.rrn&&p.rrn.length!==13&&p.rrn.length!==6?'bad':''}" style="width:112px" value="${esc(fmtRRN(p.rrn))}" data-pf="rrn" data-id="${p.id}" placeholder="000000-0000000" title="${p.rrn&&p.rrn.length===6?'뒷자리 7자리를 이어서 입력 → Tab/↓로 다음 환자':'직접 수정 가능'}"></td>`)}
       ${cell('phone',`<td><input class="inline ${p.phone&&p.phone.length!==10&&p.phone.length!==11?'bad':''}" style="width:94px" value="${esc(fmtPhone(p.phone))}" data-pf="phone" data-id="${p.id}" placeholder="010-" title="직접 수정 가능"></td>`)}
       ${c1('device',`<td>${esc(p.device)}${p.model?` <span class="hint">${esc(p.model)}</span>`:''}</td>`)}
-      ${cell('pressure',`<td><input class="inline" style="width:58px" value="${esc(p.pressure||'')}" data-pf="pressure" data-id="${p.id}" placeholder="4-15" title="처방압력 (예: 4-15) — 직접 수정 가능">${(()=>{const m=rxPressMismatch(p);return m?` <span class="badge warn" title="재처방 이력으로는 ${esc(m.date)}부터 ${esc(m.to)} 입니다 — 처방압력 칸과 다릅니다. ✏️ 수정에서 맞춰 주세요">⚠️ ${esc(m.to)}?</span>`:'';})()}</td>`)}
+      ${cell('pressure',`<td><input class="inline" style="width:58px" value="${esc(p.pressure||'')}" data-pf="pressure" data-id="${p.id}" placeholder="4-15" title="처방압력 (예: 4-15) — 직접 수정 가능 · 쓰던 환자의 값을 바꾸면 압력을 바꾼 날짜를 묻습니다">${(()=>{const m=rxPressMismatch(p);return m?` <span class="badge warn" title="재처방 이력으로는 ${esc(m.date)}부터 ${esc(m.to)} 입니다 — 처방압력 칸과 다릅니다. ✏️ 수정에서 맞춰 주세요">⚠️ ${esc(m.to)}?</span>`:'';})()}</td>`)}
       ${cell('sn',`<td><input class="inline" style="width:72px" value="${esc(p.sn||'')}" data-pf="sn" data-id="${p.id}" title="직접 수정 가능"></td>`)}
       ${c1('rentStart',`<td><input type="date" class="inline pdate${p.rentStartEst?' est':''}" value="${p.rentStart||''}" data-pf="rentStart" data-id="${p.id}" title="${p.rentStartEst?'⚠️ 추정값(월청구자료의 청구 시작일) — LMTS 고객정보 파일을 넣거나 실제 날짜로 고치세요 · ':''}계약시작일 — 청구 일할계산 기준 · 비울 수 없음 · 바꾸면 이 환자의 월별 수기 일수는 자동계산으로 복귀 (처방 시작일도 함께 따라감)"></td>`)}
       ${c1('rentEnd',`<td><input type="date" class="inline pdate" value="${p.rentEnd||''}" data-pf="rentEnd" data-id="${p.id}" title="계약종료일(반납·해지) — 비우면 사용중 · 이 날까지만 청구 계산 · 바꾸면 월별 수기 일수 자동계산 복귀"></td>`)}
@@ -3050,6 +3050,20 @@ $('#patTable').addEventListener('change',e=>{
         goChart(pid);return;}
       if(devSnFixBlocked(q,old,v)){el.value=old;showMsg('번호만 고칠 수 없습니다',SN_FIX_BLOCK(v));return;}
       devSnFixSync(q,old,v);q.sn=v;histSnFixNext=true;histTag('👥 환자 관리 표');persist();
+    });
+    return;
+  }
+  if(f==='pressure'&&pressAskOn(p,v,rxChangesOf(p),fd(new Date()))){   /* 쓰던 환자의 처방압력이 바뀜 — 압력을 바꾼 날짜를 묻는다(v2026.12.05.2) */
+    const old=p.pressure,pid=p.id;
+    const chk=d=>{const q=state&&state.patients.find(x=>x.id===pid);return q?pressRowPlan(q,rxChangesOf(q),q.rentStart,d,v,fd(new Date())):{err:'환자를 찾을 수 없습니다.'};};
+    pressAsk(p,old,v,chk).then(a=>{
+      if(!state)return;const q=state.patients.find(x=>x.id===pid);if(!q)return;
+      if(!a){el.value=old;return;}   /* 그만두기 · Esc · 바깥 클릭 = 바꾸지 않음 */
+      if(a==='fix'){q.pressure=v;histTag('👥 환자 관리 표');persist();return;}   /* 잘못 넣은 값만 고침 — 전과 같이 값만 */
+      const r=chk(a.date);if(r.err){el.value=old;showMsg('💊 처방압력',r.err);return;}
+      rxApply(q,{rxc:r.row,...(r.later?{}:{pressure:r.row.to})});
+      el.value=q.pressure||'';
+      histTag('👥 환자 관리 표');histEffNext=a.date;persist();
     });
     return;
   }
@@ -3217,7 +3231,7 @@ function openPatModal(id,src){
       <div class="full"><label>주소 <span style="font-weight:400">(세금계산서용, 선택)</span></label><input id="f_addr" value="${esc(p.addr||'')}"></div>
       <div><label>기기 종류</label><select id="f_device">${DEVICES.map(d=>`<option ${p.device===d?'selected':''}>${d}</option>`).join('')}</select></div>
       <div><label>모델명</label><input id="f_model" value="${esc(p.model||'')}"></div>
-      <div><label>처방압력 <span style="font-weight:400">(cmH₂O, 예: 4-15)</span></label><input id="f_pressure" value="${esc(p.pressure!==undefined?p.pressure:defaultPressure())}" placeholder="4-15"></div>
+      <div><label>처방압력 <span style="font-weight:400">(cmH₂O, 예: 4-15 · 쓰던 환자의 값을 바꾸면 바꾼 날짜를 묻습니다)</span></label><input id="f_pressure" value="${esc(p.pressure!==undefined?p.pressure:defaultPressure())}" placeholder="4-15"></div>
       <div><label>S/N (기기번호)</label><input id="f_sn" value="${esc(p.sn||'')}"></div>
       <div><label>기기 제조년월 <span style="font-weight:400">(참고 · 관리번호는 S/N)</span></label><input type="month" id="f_mfg" value="${p.mfgYm||''}"></div>
       <div><label>결제 방식</label>
@@ -3353,6 +3367,18 @@ function openPatModal(id,src){
     if(pxS&&pxE&&pxE>proxyEndOf(pxS)){showMsg('입력 확인',`위임기간은 최장 5년입니다.\n시작일이 ${pxS} 이면 만료일은 ${proxyEndOf(pxS)} 까지입니다.`);return;}
     if(pxOk&&!pxS){showMsg('입력 확인','위임 승인 확인일을 적으려면 위임 시작일도 적어 주세요.');return;}
     const prev=id?state.patients.find(x=>x.id===id):null;
+    /* 처방압력 칸을 손으로 바꿨는데 재처방 이력이 그 값을 설명하지 못하면 압력을 바꾼 날짜를 묻는다(v2026.12.05.2) — 날짜를 넣으면 재처방 이력 한 줄로(창에도 보이게), [잘못 넣은 값만 고침]이면 값만 */
+    let pressFixOnly=false;
+    if(prev&&pressAskOn(prev,$('#f_pressure').value,rxcList,fd(new Date()))){
+      const nvP=$('#f_pressure').value.trim(),chk=d=>pressRowPlan(prev,rxcList,rentStart,d,nvP,fd(new Date()));
+      const a=await pressAsk(prev,prev.pressure,nvP,chk);
+      if(!state)return;
+      if(!a){const el=$('#f_pressure');if(el)el.focus();return;}
+      if(a==='fix')pressFixOnly=true;
+      else{const r=chk(a.date);if(r.err){showMsg('입력 확인',r.err);return;}
+        rxcList.push(r.row);rxcList.sort((x,y)=>x.date<y.date?-1:1);
+        {const el=$('#f_pressure'),host=$('#f_rxc');if(el&&!r.later)el.value=r.row.to;if(host)host.insertAdjacentHTML('beforeend',rxcRowHtml(r.row));}}
+    }
     const obj={...(prev||{}),
       id:id||uid(),name,rrn,phone:digits($('#f_phone').value),addr:$('#f_addr').value.trim(),
       birthDate:$('#f_birth').value||null,
@@ -3399,7 +3425,7 @@ function openPatModal(id,src){
       const changedDates=[...prevL.filter(x=>!rxcList.some(y=>key(y)===key(x))),...rxcList.filter(x=>!prevL.some(y=>key(y)===key(x)))].map(x=>x.date);
       if(changedDates.length&&prev){const lk=rxChangeLocked(prev,changedDates);if(lk){showMsg('재처방 이력 변경 불가',`${lk.replace('-','년 ')}월에 승인번호나 청구완료가 기록되어 있어 그 달의 구간을 바꿀 수 없습니다.\n먼저 해당 월의 승인번호·청구완료를 해제한 뒤 다시 저장하세요.`);return;}}
       const today0=fd(new Date()),effRow=rxcList.filter(x=>x.date<=today0&&x.to).pop();
-      if(effRow&&obj.pressure!==effRow.to){
+      if(effRow&&obj.pressure!==effRow.to&&!pressFixOnly){   /* [잘못 넣은 값만 고침]을 고른 저장은 다시 묻지 않는다 */
         if(!obj.pressure||(prev&&obj.pressure===(prev.pressure||'')))obj.pressure=effRow.to;   /* 처방압력 칸을 안 건드렸으면 이력의 마지막 '변경 후'로 */
         else if(await confirmModal('처방압력 확인',`처방압력 칸에 쓴 값은 ${obj.pressure} 인데,\n재처방 이력으로는 ${effRow.date}부터 ${effRow.to} 입니다.\n\n지금 처방압력을 ${effRow.to}(으)로 맞출까요?`,`${effRow.to}로 맞추기`,false,`${obj.pressure} 그대로`))obj.pressure=effRow.to;
       }
@@ -6784,6 +6810,62 @@ async function maskLink(p,date){
 /* 💊 처방 기록 — 처방전 날짜로 재처방(압력 변경) 이력·처방압력·처방 기간을 한 번에 */
 const rxEndDefault=d=>{const x=pd(d),day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+6);const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();if(day>last)x.setDate(last);else x.setDate(day-1);return fd(x);};   /* 그 달에 같은 날이 없으면 말일 */
 const normP=v=>String(v||'').replace(/\s/g,'').replace(/[~～]/g,'-');
+/* ═══ 💊 처방압력을 손으로 바꿀 때 압력을 바꾼 날짜 묻기 (v2026.12.05.2 — 사용자 2026-12-05 "마찬가지로 환자관리에서 압력 변경할때도 변경 날짜 입력 하게끔 해줘")
+   👥 환자 관리 표의 압력 칸 · ✏️ 환자 수정 창의 처방압력 칸은 값만 바꿔 저장했다 — 압력이 바뀐 처방전이면 그날부터 청구가 나뉘어야 하는데(재처방 이력 rxChanges) 날짜가 빠지기 쉬웠다.
+   묻는 때(pressAskOn): 쓰던 환자이고 · 전 값과 새 값이 둘 다 있고 다르며 · 재처방 이력의 마지막 '변경 후'가 새 값이 아닐 때(이력에 이미 적은 변경에 칸을 맞추는 것은 묻지 않는다) */
+function pressAskOn(p,newV,rxcs,today){
+  const a=normP(p&&p.pressure),b=normP(newV);
+  if(!p||!a||!b||a===b)return false;
+  if(!p.rentStart||p.rentStart>=today)return false;
+  const last=(rxcs||[]).filter(x=>x&&x.date&&x.to).slice().sort((x,y)=>x.date<y.date?-1:1).pop();
+  return !(last&&normP(last.to)===b);
+}
+/* 받은 날짜의 검사 — {err} 또는 {row:{date,from,to},lines}. rxcs = 지금의 재처방 이력(수정 창에서는 창에 적힌 줄) · rentStart = 계약시작일(수정 창에서는 창의 값) */
+function pressRowPlan(p,rxcs,rentStart,date,newV,today){
+  const to=normP(newV),L=(rxcs||[]).filter(x=>x&&x.date);
+  if(!isYmd(date))return {err:'압력을 바꾼 날짜를 넣어 주세요.'};
+  if(!/^\d{1,2}(\.\d)?(-\d{1,2}(\.\d)?)?$/.test(to))return {err:`압력 '${newV}' 모양을 확인해 주세요 (예: 4-7, 10).\n[그만두기]를 누르고 값을 고쳐 다시 넣어 주세요.`};
+  if(rentStart&&date<rentStart)return {err:`바꾼 날짜 ${date}이 계약시작일 ${rentStart}보다 앞입니다.`};
+  if(date>today)return {err:'바꾼 날짜가 오늘보다 뒤입니다. 압력이 바뀐 처방전의 날짜를 넣어 주세요.'};
+  if(L.some(x=>x.date===date))return {err:`${date}에 이미 재처방 이력이 있습니다. ✏️ 수정 › 재처방 이력에서 그 줄을 고쳐 주세요.`};
+  const lk=rxChangeLocked(p,[date]);
+  if(lk)return {err:`${lk.replace('-','년 ')}월에 승인번호나 청구완료가 있어 그 달 청구를 나눌 수 없습니다.\n먼저 📅 월별 청구에서 그 달의 승인번호·청구완료를 해제한 뒤 다시 저장하세요.`};
+  const from=pressureAt({...p,rxChanges:L},date)||p.pressure||'';
+  if(normP(from)===to)return {err:`${date} 기준 압력이 이미 ${from} 입니다. 날짜를 확인해 주세요.`};
+  const later=L.some(x=>x.date>date);
+  return {row:{date,from,to},later,lines:[`· 재처방(압력 변경) 이력 추가: ${date} · ${from||'?'} → ${to}`,'   그날부터 청구서·세금계산서·현금영수증이 나뉩니다','· 처방 기간은 그대로입니다',...(later?[`· 그 뒤 날짜의 재처방 이력이 있어 지금 처방압력 칸은 따로 확인합니다`]:[])]};
+}
+/* 묻는 창 → {date}(이 날짜로 저장) · 'fix'(잘못 넣은 값만 고침 — 날짜 없이 값만) · null(그만두기 = 바꾸지 않음). check(date) = pressRowPlan */
+function pressAsk(p,oldV,newV,check){
+  return dlgQueue((finish,mark)=>{
+    const today=fd(new Date());
+    $('#dlgHost').innerHTML=`<div class="modalBack" id="prqBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:560px;max-width:96vw">
+      <h3>💊 처방압력이 바뀌었습니다${p&&p.name?` — ${esc(p.name)}`:''}</h3>
+      <div class="hint" style="margin-bottom:10px;line-height:1.7">처방압력 <b>${esc(oldV||'—')} → ${esc(newV||'—')}</b><br>
+        압력이 바뀐 처방전(재처방)을 받은 것이면 <b>압력을 바꾼 날짜</b>(그 처방전 날짜)를 넣어 주세요. 그날부터 청구서 · 세금계산서 · 현금영수증이 나뉘고, 재처방 이력에 남습니다.<br>
+        전에 잘못 넣은 값을 바로잡는 것이면 [잘못 넣은 값만 고침]을 누르세요 — 날짜 없이 값만 바뀝니다.</div>
+      <div class="cx-frow"><label style="min-width:5.4rem">바꾼 날짜</label><input type="date" id="prqD" max="${today}" style="width:9.5rem"></div>
+      <div id="prqMsg" style="min-height:2.8rem;font-size:.82rem;line-height:1.6;margin-top:4px;white-space:pre-wrap"></div>
+      <div class="actions" style="flex-wrap:wrap;row-gap:6px"><button class="btn" id="prqCancel" title="압력을 바꾸지 않고 돌아갑니다">그만두기</button><button class="btn" id="prqFix" title="처음부터 이 압력이었던 것으로 봅니다 — 청구는 나뉘지 않습니다">잘못 넣은 값만 고침</button><button class="btn primary" id="prqOk">이 날짜로 저장</button></div></div></div>`;
+    const done=v=>{$('#dlgHost').innerHTML='';finish(v);};
+    const dE=$('#prqD'),msg=$('#prqMsg');
+    const sync=()=>{
+      if(!isYmd(dE.value)){msg.textContent='';msg.style.color='';return;}
+      const r=check(dE.value);
+      if(r.err){msg.textContent=r.err;msg.style.color='var(--red)';}else{msg.textContent=(r.lines||[]).join('\n');msg.style.color='';}};
+    dE.addEventListener('input',sync);dE.addEventListener('change',sync);
+    $('#prqOk').onclick=()=>{
+      if(!isYmd(dE.value)){msg.textContent='압력을 바꾼 날짜를 넣어 주세요.\n전에 잘못 넣은 값을 바로잡는 것이면 [잘못 넣은 값만 고침]을 누르세요.';msg.style.color='var(--red)';dE.focus();return;}
+      const r=check(dE.value);
+      if(r.err){msg.textContent=r.err;msg.style.color='var(--red)';return;}
+      done({date:dE.value});};
+    $('#prqFix').onclick=()=>done('fix');
+    $('#prqCancel').onclick=()=>done(null);
+    $('#prqBack').onclick=e=>{if(e.target.id==='prqBack')done(null);};
+    dE.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#prqOk').click();}});
+    setTimeout(()=>{if(dE)dE.focus();},50);
+  });
+}
 function rxApply(p,ops){
   if(ops.rxc){p.rxChanges=[...rxChangesOf(p),ops.rxc].sort((a,b)=>a.date<b.date?-1:1);delete p.rxChangePending;}
   if(ops.pressure)p.pressure=ops.pressure;
@@ -11007,8 +11089,39 @@ window.__selftest=function(){
     }catch(e){console.warn('FAIL22-x',e);}
     finally{state=saved;}
   }
+  /* 💊 처방압력을 손으로 바꿀 때 압력을 바꾼 날짜 묻기(v2026.12.05.2): 묻는 조건 · 날짜 검사 · 넣으면 재처방 이력이 생기고 그 달 청구가 나뉨 */
+  let ok23=0;
+  {
+    const saved=state;
+    try{
+      const mk=o=>({name:'시험'+o.id,mgmtCode:'V'+o.id,rrn:'6001011000001',phone:'01000000000',docName:'가의사',docLicense:'12345',branch:'창원중부지사',device:'자동형',payMethod:'cash',model:'프리즈마 SMART',mfgYm:'2025-03',sn:'SN-'+o.id,pressure:'4-20',
+        rentStart:'2025-01-10',passDate:'2025-03-20',rxStart:'2026-03-20',rxEnd:'2027-03-19',...o});
+      state={settings:{prices,labs:{},users:[],rule2h:{enabled:false}},months:{},notes:[],hist:[],devices:[],devLogs:[],patients:[mk({id:'P'}),mk({id:'Q'}),mk({id:'N',rentStart:'2026-12-05'}),mk({id:'Z',pressure:''})]};
+      const [Pp,Qq,Nn,Zz]=state.patients,T='2026-12-05',plan=(q,d,v,L)=>pressRowPlan(q,L||rxChangesOf(q),q.rentStart,d,v,T);
+      /* 1: 묻는 때 — 쓰던 환자의 값이 달라질 때만 · 같은 값(띄어쓰기 · ~) · 빈 값 · 오늘 시작한 환자 · 이력의 마지막 '변경 후'에 맞추는 것은 묻지 않음 */
+      if(pressAskOn(Pp,'6-12',[],T)&&!pressAskOn(Pp,'4 - 20',[],T)&&!pressAskOn(Pp,'4~20',[],T)&&!pressAskOn(Pp,'',[],T)&&!pressAskOn(Zz,'6-12',[],T)&&!pressAskOn(Nn,'6-12',[],T)&&!pressAskOn(null,'6-12',[],T)
+        &&!pressAskOn(Pp,'6-12',[{date:'2026-11-20',from:'4-20',to:'6-12'}],T)&&pressAskOn(Pp,'6-12',[{date:'2026-11-20',from:'4-20',to:'5-15'}],T)&&pressAskOn(Pp,'6-12',[{date:'2026-10-01',from:'4-20',to:'6-12'},{date:'2026-11-20',from:'6-12',to:'5-15'}],T))ok23++;else console.warn('FAIL23-1');
+      /* 2: 날짜 검사 — 빈 날짜 · 모양 · 계약시작일 앞 · 오늘 뒤 · 같은 날짜가 이미 있음 · 승인번호가 있는 달 · 그 날짜의 압력과 같음 */
+      state.months['2026-10']={Pp:{},P:{cashApprove:'W00000001',cashDate:'2026-10-31'}};
+      const e1=plan(Pp,'','6-12'),e2=plan(Pp,'2026-11-20','6~12cm'),e3=plan(Pp,'2025-01-01','6-12'),e4=plan(Pp,'2026-12-06','6-12'),e5=plan(Pp,'2026-11-20','6-12',[{date:'2026-11-20',from:'4-20',to:'5-15'}]),e6=plan(Pp,'2026-10-15','6-12'),
+        e7=plan(Pp,'2026-11-25','5-15',[{date:'2026-11-20',from:'4-20',to:'5-15'}]);
+      if(/날짜를 넣어/.test(e1.err||'')&&/모양/.test(e2.err||'')&&/계약시작일/.test(e3.err||'')&&/오늘보다 뒤/.test(e4.err||'')&&/이미 재처방 이력/.test(e5.err||'')&&/승인번호나 청구완료/.test(e6.err||'')&&/이미 5-15/.test(e7.err||''))ok23++;else console.warn('FAIL23-2',e1,e2,e3,e4,e5,e6,e7);
+      /* 3: 날짜를 넣으면 — 재처방 이력 한 줄(변경 전 = 그때의 압력) · 처방압력 · 그 달 청구가 그날 앞뒤로 나뉨 · 그 앞 날짜의 압력은 전 값 */
+      const g=plan(Pp,'2026-11-20','6 ~ 12');if(!g.err)rxApply(Pp,{rxc:g.row,...(g.later?{}:{pressure:g.row.to})});
+      const cP=calcPatientMonth(Pp,'2026-11',getOv('2026-11','P')),uP=cP.units.filter(u=>u.kind!=='exc');
+      if(!g.err&&!g.later&&g.row.from==='4-20'&&g.row.to==='6-12'&&g.lines.some(x=>/2026-11-20 · 4-20 → 6-12/.test(x))&&Pp.pressure==='6-12'&&rxChangesOf(Pp).length===1&&uP.length===2&&uP[1].s==='2026-11-20'&&uP[0].e==='2026-11-19'
+        &&pressureAt(Pp,'2026-11-19')==='4-20'&&pressureAt(Pp,'2026-11-20')==='6-12'&&!rxPressMismatch(Pp)&&!pressAskOn(Pp,'6-12',rxChangesOf(Pp),T))ok23++;else console.warn('FAIL23-3',g,uP,Pp);
+      /* 4: 한 번 더 바꾸면 변경 전 = 앞 이력의 변경 후 · 앞 날짜로 넣으면 뒤 이력이 있음을 알리고 처방압력 칸은 그대로 둠 */
+      const g2=plan(Pp,'2026-12-01','8-14'),g3=plan(Pp,'2026-11-05','5-10');
+      if(!g2.err&&g2.row.from==='6-12'&&!g2.later&&!g3.err&&g3.later&&g3.row.from==='4-20'&&g3.lines.some(x=>/그 뒤 날짜의 재처방 이력/.test(x)))ok23++;else console.warn('FAIL23-4',g2,g3);
+      /* 5: 잘못 넣은 값만 고침은 전과 같이 값만 — 이력이 없으면 청구는 나뉘지 않음 */
+      Qq.pressure='6-12';const cQ=calcPatientMonth(Qq,'2026-11',getOv('2026-11','Q'));
+      if(rxChangesOf(Qq).length===0&&cQ.units.filter(u=>u.kind!=='exc').length===1&&pressureAt(Qq,'2026-11-01')==='6-12')ok23++;else console.warn('FAIL23-5',cQ.units);
+    }catch(e){console.warn('FAIL23-x',e);}
+    finally{state=saved;}
+  }
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 문자 ${ok15}/13`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };
