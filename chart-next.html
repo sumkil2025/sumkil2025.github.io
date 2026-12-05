@@ -986,7 +986,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.14';
+const APP_VERSION='2026.12.05.15';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -2495,7 +2495,7 @@ function docboxClaimKind(p,u){
    bp   이중형이면: 앞서 이중형으로 청구 완료한 다른 처방전이 있으면 re(재처방), 없으면 new(첫 이중형 처방 · 기기 변경으로 본다) · 이중형이 아니면 0 */
 /* (2026-11-24 더함 — 서류보관함 0.4.2 부터 쓴다. 앞 판은 모르는 값을 버린다)
    dv   이 청구에 낼 계약서가 기기 교체로 다시 쓴 것이면 그 기기를 바꾼 날(yyyy-mm-dd), 아니면 0 — 서류보관함이 '기기변경' 단계의 그 계약서를 고른다
-   cts  그 계약서의 계약 날짜(계약기간 시작일 — 따로 적지 않았으면 바꾼 날). dv 가 있을 때만
+   cts  그 계약서의 계약 날짜(계약기간 시작일 — 따로 적지 않았으면 바꾼 날). dv 가 있을 때 + (v2026.12.05.15) 계약기간이 끝나 새로 쓴 계약서의 계약 날짜(dv 는 0)
    rxs  이 청구가 쓰는 처방전의 처방기간 시작일 — 처방전이 바뀌는 환자(순응 후 새 처방전 · 압력 변경 재처방)일 때만: 한 달이 처방전별로 나뉘므로 어느 처방전인지 날짜로 알린다
         (v2026.12.05.7: 압력 변경 재처방의 앞 구간에도 앞 처방전의 시작일을 보낸다 — 전에는 뒤 구간에만 보냈다) */
 function docboxClaimHints(p,u,ym){
@@ -2520,6 +2520,9 @@ function docboxClaimHints(p,u,ym){
        순응 후 처방전을 받으면서 표준계약서를 새로 쓴다(서류 앱의 '순응 후 처방전·표준계약서'). 서류보관함은 이 청구에 단계가 '순응후'인 계약서를 고른다(처음 계약서로는 채우지 않는다) */
     out.ct=((p.rentStart&&u.s&&u.e&&p.rentStart>=u.s&&p.rentStart<=u.e)||dvs.length||docboxClaimKind(p,u)==='pass'||!!ctRenewIn(p,u.s,u.e))?'1':'0';   /* + 계약기간이 끝나 새로 쓴 계약서의 계약 날짜가 든 구간(v2026.12.05.14) */
     if(dvc){out.dv=dvc.date;out.cts=(devCtOf(dvc)||{}).start||dvc.date;}
+    /* 계약기간이 끝나 새로 쓴 계약서: 그 계약 날짜를 cts 로 알린다(v2026.12.05.15 — 서류보관함 0.4.9 부터 dv=0 과 함께 받는다 · 앞 판은 버린다).
+       안 알리면 새 계약서를 아직 안 넣었을 때 옛 순응후 계약서가 '준비됨'으로 채워질 수 있다(서류보관함 세션이 확인). 순응 통과 건에는 보내지 않는다 — 통과일과 계약 날짜가 다른 옛 서류가 빠짐으로 뜨지 않게 */
+    else{const cr=ctRenewIn(p,u.s,u.e);if(cr)out.cts=cr.date;}
     if(rx.s&&(rxRenewsOf(p).length||rx.changed||rx.next||(u.frozen&&u.snap&&u.snap.rx&&rxChangesOf(p).length)))out.rxs=rx.s;   /* rx.next(v2026.12.05.7): 압력 변경 전 처방전으로 내는 구간도 — 안 보내면 서류보관함이 새 처방전(늦은 것)을 고른다 */
     out.pay=(ov.payMethod||p.payMethod)==='card'?'card':'cash';
     const device=(u.frozen&&u.snap&&u.snap.pat&&u.snap.pat.device)||p.device;
@@ -12272,7 +12275,7 @@ window.__selftest=function(){
       /* 3: 서류보관함에 알림 — 새로 쓴 계약서의 계약 날짜가 든 달의 청구에만 ct=1 · 그 앞 · 뒤 달과 새로 쓰지 않은 환자는 0(처방전 갱신 · 압력 변경에는 내지 않는다) */
       const U=(q,ym)=>calcPatientMonth(q,ym,getOv(ym,q.id)).units,H=(q,ym)=>docboxClaimHints(q,U(q,ym)[0],ym);
       const P2=mk({id:'P2',rxChanges:[{date:'2026-11-10',from:'4-20',to:'6-12'}],rxRenews:[{date:'2026-06-01',end:'2027-05-31',pS:'2025-06-01',pE:'2026-05-31'}]});state.patients.push(P2);
-      if(H(B,'2026-11').ct==='1'&&H(B,'2026-11').dv==='0'&&H(B,'2026-10').ct==='0'&&H(B,'2026-12').ct==='0'&&H(A,'2026-11').ct==='0'&&U(P2,'2026-11').length===2&&docboxClaimHints(P2,U(P2,'2026-11')[1],'2026-11').ct==='0'&&H(P2,'2026-06').ct==='0'&&!!ctRenewIn(B,'2026-11-01','2026-11-30')&&!ctRenewIn(B,'2026-12-01','2026-12-31'))ok31++;else console.warn('FAIL31-3',H(B,'2026-11'),H(B,'2026-10'),H(A,'2026-11'),H(P2,'2026-06'));
+      if(H(B,'2026-11').ct==='1'&&H(B,'2026-11').dv==='0'&&H(B,'2026-11').cts==='2026-11-12'&&docboxHintQuery(H(B,'2026-11')).includes('&cts=2026-11-12')&&!H(B,'2026-10').cts&&!H(A,'2026-11').cts&&docboxClaimList('2026-11').claims.find(x=>x.i==='B').cts==='2026-11-12'&&H(B,'2026-10').ct==='0'&&H(B,'2026-12').ct==='0'&&H(A,'2026-11').ct==='0'&&U(P2,'2026-11').length===2&&docboxClaimHints(P2,U(P2,'2026-11')[1],'2026-11').ct==='0'&&H(P2,'2026-06').ct==='0'&&!!ctRenewIn(B,'2026-11-01','2026-11-30')&&!ctRenewIn(B,'2026-12-01','2026-12-31'))ok31++;else console.warn('FAIL31-3',H(B,'2026-11'),H(B,'2026-10'),H(A,'2026-11'),H(P2,'2026-06'));
       /* 4: 계약기간(년)을 설정에서 바꾸면 그대로 따른다 · 이상한 값은 5년 */
       state.settings.contractYears=3;const a3=ctNow(A).end;state.settings.contractYears='x';const ax=ctNow(A).end;state.settings.contractYears=5;
       if(a3==='2024-11-11'&&ax==='2026-11-11'&&ctYears()===5)ok31++;else console.warn('FAIL31-4',a3,ax);
