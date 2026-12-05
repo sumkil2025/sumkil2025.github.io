@@ -973,7 +973,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.4';
+const APP_VERSION='2026.12.05.7';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -2255,28 +2255,124 @@ function rxPeriodFor(p,u){
   const rxS=post?((p.rxStart&&(!p.passDate||p.rxStart>=p.passDate))?p.rxStart:(p.passDate||p.rxStart||p.rentStart)):(p.adaptStart||(p.passDate?p.rentStart:(p.rxStart||p.rentStart)));
   const stale=post&&!!p.rxEnd&&!!rxS&&p.rxEnd<rxS;   /* 처방종료일이 재처방 이전 값 */
   const preEnd=p.adaptEnd||p.rxEndPrev||((p.passDate&&p.rxEnd&&p.rxEnd>p.passDate&&rxS)?addDays(rxS,89):(p.rxEnd||(rxS?addDays(rxS,89):null)));
-  let s0=rxS,e0=post?(stale?null:p.rxEnd):preEnd,changed=null,issue=null,pend=false,renew=null,isStale=stale;
+  let s0=rxS,e0=post?(stale?null:p.rxEnd):preEnd,changed=null,issue=null,pend=false,renew=null,isStale=stale,capD=null,next=null;
+  /* 순응중 처방의 종료일을 모를 때(적힌 값이 없어 시작 + 89일로 어림한 것) — 어림값은 재처방 줄에 '앞 처방전의 종료일'로 남기지 않는다 */
+  const eGuess=!post&&!p.adaptEnd&&!p.rxEndPrev&&(!p.rxEnd||!!(p.passDate&&p.rxEnd>p.passDate));
   /* 처방전 갱신(순응 후 새 처방전): 그 구간 첫날에 유효한 처방전 — 첫 갱신 앞이면 그 갱신의 '앞 처방전'(pS ~ pE), 그 뒤면 그날까지 마지막으로 시작한 새 처방전.
      처방기간은 처방전에 적힌 그대로(앞 처방전은 새 처방전이 나와도 적힌 종료일까지 — 공단에 등록된 값과 같아야 한다).
      LMTS 로 종료일만 늘어난 환자(rxPendOf): 옛 종료일까지의 구간은 옛 종료일로, 그 뒤 구간은 새 처방전 날짜를 모른다(pend) */
   if(post&&u&&u.s){
     const rn=rxRenewsOf(p),pe=rxPendOf(p);
     let cur=null,nx=null;for(const x of rn){if(x.date<=u.s)cur=x;else{nx=x;break;}}
+    if(nx)capD=nx.date;   /* 그날부터는 다음 처방전 — 그 뒤의 압력 변경은 이 처방전을 가르지 않는다 */
     if(cur){const lastCur=cur===rn[rn.length-1]&&p.rxStart===cur.date;
       s0=cur.date;e0=lastCur?((pe&&pe.start===cur.date)?pe.end:(p.rxEnd||cur.end)):cur.end;issue=cur.issue||null;renew=cur;isStale=false;
       if(lastCur&&pe&&pe.start===cur.date&&u.e&&u.e>pe.end){pend=true;e0=p.rxEnd;}}
     else if(nx){s0=nx.pS||p.passDate||rxS;e0=nx.pE||null;isStale=false;}
     else if(pe&&pe.start===rxS){if(u.e&&u.e>pe.end)pend=true;else e0=pe.end;}
   }
-  /* 재처방(압력 변경)으로 나뉜 처방전: 시작 = 재처방일, 끝 = 다음 재처방 전일 — 원래 만료일은 그대로 (사용자 확인 2026-10-07) */
+  /* 재처방(압력 변경)으로 갈린 처방전 (v2026.12.05.7 — 사용자 2026-12-05 "압력 바뀌기전 청구하는데 기간이 단축되어 버리니깐 공단에 등록된 처방전 기간이랑 미스매치 … 자동청구가 안돌아가거든"):
+     뒤 구간 = 새 처방전(압력 변경): 시작 = 재처방일, 끝 = 원래 만료일 그대로(사용자 확인 2026-10-07).
+     앞 구간 = 앞 처방전: **처방전에 적힌 · 공단에 등록된 처방기간 그대로** — 압력을 바꿨다고 종료일이 줄지 않는다(v2026.12.05.6 까지는 재처방 전날로 줄여 냈다).
+       그 재처방 줄에 앞 처방전의 기간을 적어 두었으면(pS · pE — 적을 때 종료일을 남기고 · 고칠 수 있다) 그것, 없으면 지금 계산한 것.
+     next = 이 구간 뒤에 이 처방전을 가르는 재처방(= 이 구간은 '압력 변경 전 처방전'으로 내는 청구). 새 처방기간 첫날의 압력 변경(처방 기간 연장 + 압력)은 처방전 갱신이 가른다 */
   if(u&&u.s){
     const inPhase=x=>post?(!p.passDate||x.date>=p.passDate):(!p.passDate||x.date<p.passDate);
     const ch=rxChangesOf(p).filter(inPhase);
-    const before=ch.filter(x=>x.date<=u.s&&(!s0||x.date>s0));if(before.length){changed=before[before.length-1];s0=changed.date;issue=null;}
-    const after=ch.filter(x=>x.date>u.s&&(!e0||x.date<=e0));if(after.length)e0=addDays(after[0].date,-1);
+    /* 처방 시작일 칸이 이 구간 첫날보다 뒤(재처방일로 옮겨 적힌 것)여도, 이 구간 첫날까지의 마지막 재처방이 이 구간의 처방전이다 */
+    const before=ch.filter(x=>x.date<=u.s&&(!s0||x.date>s0||s0>u.s));if(before.length){changed=before[before.length-1];s0=changed.date;issue=null;}
+    /* 순응기간 중의 새 처방전에 종료일을 따로 적었으면(end — 앞 처방전과 다르게 적혀 나온 처방전) 그것. 순응 후에는 처방 종료일 칸이 지금 처방전의 종료일이다 */
+    if(changed&&!post&&isYmd(changed.end)&&changed.end>=u.s)e0=changed.end;
+    const after=ch.filter(x=>x.date>u.s&&(!capD||x.date<capD)&&(!e0||x.date<=e0));
+    if(after.length){next=after[0];
+      if(isYmd(next.pE)&&next.pE>=u.s)e0=next.pE;
+      if(!changed){
+        if(isYmd(next.pS)&&next.pS<next.date)s0=next.pS;
+        else if(!s0||s0>u.s){const fb=post?(renew?null:(p.passDate||null)):(p.adaptStart||p.rentStart||null);if(fb&&fb<next.date)s0=fb;}   /* 처방 시작일 칸이 새 처방전의 날짜로 바뀌어 있을 때 */
+      }
+    }
   }
-  /* issue = 처방전 발행일(따로 적은 것이 없으면 처방기간 시작일) · pend = 새 처방전 날짜를 모름 · renew = 이 구간에 유효한 갱신 처방전 */
-  return {s:s0,e:e0,kind:post?'순응기간 후 처방':'순응기간 중 처방',stale:isStale,changed,issue:issue||s0,pend,renew};
+  /* issue = 처방전 발행일(따로 적은 것이 없으면 처방기간 시작일) · pend = 새 처방전 날짜를 모름 · renew = 이 구간에 유효한 갱신 처방전 · guess = 종료일이 어림값 */
+  return {s:s0,e:e0,kind:post?'순응기간 후 처방':'순응기간 중 처방',stale:isStale,changed,next,issue:issue||s0,pend,renew,guess:eGuess&&!(next&&isYmd(next.pE))};
+}
+/* ── 압력 변경 재처방이 가른 두 처방전의 처방기간을 둘 다 남긴다 (v2026.12.05.7) ──
+   rxChanges 한 줄 = {date,from,to, pS?,pE?} — pS · pE = 앞 처방전(압력을 바꾸기 전)의 처방기간. 처방전에 적힌 · 공단에 등록된 그대로이고 압력을 바꿨다고 줄지 않는다.
+   rxcPrevOf: 그 재처방이 쓰던 처방전을 중간에 가르면 앞 처방전의 처방기간 {s,e,guess}, 아니면 null(순응 통과 처방 · 새 처방기간 첫날의 압력 변경은 앞 처방전이 따로 이력에 있다).
+   rxcNewOf:  그 재처방으로 나온 새 처방전의 처방기간 {s,e}.
+   rxcStamp:  새로 적는 줄에 앞 처방전의 종료일을 남긴다 — 그 뒤에 처방 종료일 칸을 고쳐도(새 처방전의 종료일이 다르게 적혀 나온 경우) 앞 처방전의 기간은 그대로 남게.
+              어림한 종료일(시작 + 89일)은 남기지 않는다. 이미 적힌 줄은 건드리지 않는다 */
+const rxcPhase=(p,date)=>(p&&p.passDate&&date>=p.passDate)?'post':'pre';
+function rxcPrevOf(p,date){
+  try{
+    if(!p||!isYmd(date)||(p.passDate&&date===p.passDate))return null;
+    const d0=addDays(date,-1),r=rxPeriodFor(p,{phase:rxcPhase(p,d0),s:d0,e:d0});
+    return (r.next&&r.next.date===date&&r.s&&r.e&&r.s<date&&r.e>=r.s)?{s:r.s,e:r.e,guess:!!r.guess}:null;
+  }catch(e){return null;}
+}
+function rxcNewOf(p,date){
+  try{const r=rxPeriodFor(p,{phase:rxcPhase(p,date),s:date,e:date});return (r.s&&r.e)?{s:r.s,e:r.e}:null;}catch(e){return null;}
+}
+function rxcStamp(p,date){
+  if(!p||!Array.isArray(p.rxChanges))return;
+  const row=p.rxChanges.find(x=>x&&x.date===date);if(!row||row.pS||row.pE)return;
+  const pv=rxcPrevOf(p,date);if(pv&&!pv.guess)row.pE=pv.e;
+}
+/* 압력을 바꿀 때 같이 적는 두 처방전의 처방기간 (사용자 2026-12-05 "압력변경할때 환자관리든 환자 차트든 처방기간 적게 하는건 어떨까?")
+   p = 지금 환자 · q = 그 재처방 줄을 넣은 뒤의 환자 · per = 창에서 받은 값 {oS,oE 앞 처방전 · nE 새 처방전의 종료일}(비면 차트가 계산한 값 = 원래 만료일 그대로)
+   → {err} 또는 {pv 앞 처방전의 기본값(없으면 가르지 않는 재처방) · oS,oE,nE 쓰는 값 · base 새 처방전 종료일의 기본값 · add 그 줄에 더할 것{pS?,pE?,end?} · rxEndNew 처방 종료일 칸에 넣을 값 · lines}
+   앞 처방전: 적은 종료일은 그 줄에 남긴다(pE). 시작일은 차트 계산과 다를 때만 남긴다(pS).
+   새 처방전의 종료일이 기본값과 다르면: 순응 후(· 통과 전)에는 처방 종료일 칸을 그 값으로, 순응기간 중이면 그 줄에도 남긴다(end) */
+function rxcPerPlan(p,q,date,per){
+  per=per||{};
+  const t=x=>String(x||'').trim(),pv=rxcPrevOf(q,date),nw=rxcNewOf(q,date),post=rxcPhase(p,date)==='post',add={},lines=[];
+  let oS=t(per.oS),oE=t(per.oE),nE=t(per.nE),rxEndNew='';
+  if(pv){
+    oS=oS||pv.s;oE=oE||pv.e;
+    if(!isYmd(oS)||!isYmd(oE))return {err:'앞 처방전의 처방기간(시작일 · 종료일)을 확인해 주세요.'};
+    if(oS>=date)return {err:`앞 처방전의 시작일(${oS})은 압력을 바꾼 날짜(${date})보다 앞이어야 합니다.`};
+    if(oE<addDays(date,-1))return {err:`앞 처방전의 종료일(${oE})이 압력을 바꾼 전날보다 앞입니다.\n처방전에 적힌 종료일을 그대로 넣어 주세요 — 압력을 바꿔도 줄지 않습니다.`};
+    if(oS!==pv.s)add.pS=oS;
+    if(oE!==pv.e||!pv.guess)add.pE=oE;
+    lines.push(`· 앞 처방전(압력 변경 전)의 처방기간 ${oS} ~ ${oE} 은 그대로 남습니다\n   줄지 않습니다 — 바꾼 날 전날까지의 청구에 이 기간이 적힙니다(공단에 등록된 그대로)`);
+  }else{oS='';oE='';}
+  const base=(nw&&nw.e)||(pv?pv.e:'');
+  nE=nE||base;
+  if(nE){
+    if(!isYmd(nE))return {err:'새 처방전의 처방 종료일을 확인해 주세요.'};
+    if(nE<date)return {err:`새 처방전의 처방 종료일(${nE})이 압력을 바꾼 날짜(${date})보다 앞입니다.`};
+    if(nE!==base){
+      if(rxChangesOf(q).some(x=>x.date>date)||rxRenewsOf(p).some(x=>x.date>date))return {err:`이 날짜 뒤에 다른 처방전(재처방 · 처방 기간 연장)이 적혀 있어 새 처방전의 종료일은 여기서 바꿀 수 없습니다.\n종료일을 ${base||'비워'} 두고 저장한 뒤, 그 처방 줄에서 고쳐 주세요.`};
+      if(post||!p.passDate)rxEndNew=nE;
+      if(!post)add.end=nE;
+      if(pv)add.pE=oE;   /* 처방 종료일 칸이 바뀌어도 앞 처방전의 종료일은 남게 */
+      lines.push(`· 새 처방전(압력 변경)의 처방기간: ${date} ~ ${nE}${rxEndNew?`\n   처방 종료일: ${p.rxEnd||'없음'} → ${nE}`:''}`);
+    }else lines.push(`· 새 처방전(압력 변경)의 처방기간: ${date} ~ ${nE}`);
+  }
+  return {pv,oS,oE,nE,base,add,rxEndNew,lines};
+}
+/* 화면에 적는 한 줄: ' · 앞 처방전 26-09-10 ~ 26-12-08 그대로 · 새 처방전 26-11-12 ~ 26-12-08' (가르지 않는 재처방이면 빈 글) */
+function rxcPerTxt(p,date){
+  const pv=rxcPrevOf(p,date);if(!pv)return '';
+  const nw=rxcNewOf(p,date),sh=x=>String(x||'').slice(2);
+  return ` · 앞 처방전 ${sh(pv.s)} ~ ${sh(pv.e)} 그대로${nw?` · 새 처방전 ${sh(nw.s)} ~ ${sh(nw.e)}`:''}`;
+}
+/* 처방 종료일을 '잘못 들어온 날짜 바로잡기'로 고칠 때: 재처방 줄에 남겨 둔 앞 처방전의 종료일이 그 옛 값이면 같이 고친다(같은 만료일을 나눠 쓰는 두 처방전이다) */
+function rxcFollowEnd(p,oldE,newE){
+  let n=0;if(!p||!Array.isArray(p.rxChanges)||!oldE||!newE||oldE===newE)return n;
+  for(const x of p.rxChanges)if(x&&x.pE===oldE&&newE>=addDays(x.date,-1)){x.pE=newE;n++;}
+  return n;
+}
+/* 청구 완료 때 보관한 처방기간 — v2026.12.05.6 까지는 압력 변경 앞 구간의 종료일을 '바꾼 날 전날'로 줄여 보관했다.
+   그 모양(보관한 종료일 다음 날이 재처방일)이면 지금 규칙(앞 처방전에 적힌 종료일)으로 읽고, 줄어 있던 값은 fixed 에 남긴다 */
+function snapRxOf(p,u){
+  const x=u.snap.rx,o={s:x.s,e:x.e,kind:x.kind,stale:false,issue:x.issue||x.s};
+  try{
+    if(x.s&&x.e&&rxChangesOf(p).some(c=>c.date>x.s&&addDays(c.date,-1)===x.e)){
+      const r=rxPeriodFor(p,{phase:u.phase,s:u.s,e:u.e});
+      if(r.next&&addDays(r.next.date,-1)===x.e&&r.s===x.s&&r.e&&r.e>x.e){o.e=r.e;o.fixed=x.e;o.next=r.next;}
+    }
+  }catch(e){}
+  return o;
 }
 /* 그 처방전 갱신이 그 달 청구 구간을 실제로 나누고 있는가 (달 첫날 · 해외 체류 한가운데 · 나누지 않기(split 0)면 아님) — 되돌릴 때 잠긴 달인지 볼 때만 따진다 */
 function rnLive(p,date){
@@ -2338,7 +2434,8 @@ function docboxClaimKind(p,u){
 /* (2026-11-24 더함 — 서류보관함 0.4.2 부터 쓴다. 앞 판은 모르는 값을 버린다)
    dv   이 청구에 낼 계약서가 기기 교체로 다시 쓴 것이면 그 기기를 바꾼 날(yyyy-mm-dd), 아니면 0 — 서류보관함이 '기기변경' 단계의 그 계약서를 고른다
    cts  그 계약서의 계약 날짜(계약기간 시작일 — 따로 적지 않았으면 바꾼 날). dv 가 있을 때만
-   rxs  이 청구가 쓰는 처방전의 처방기간 시작일 — 처방전이 바뀌는 환자(순응 후 새 처방전 · 압력 변경 재처방)일 때만: 한 달이 처방전별로 나뉘므로 어느 처방전인지 날짜로 알린다 */
+   rxs  이 청구가 쓰는 처방전의 처방기간 시작일 — 처방전이 바뀌는 환자(순응 후 새 처방전 · 압력 변경 재처방)일 때만: 한 달이 처방전별로 나뉘므로 어느 처방전인지 날짜로 알린다
+        (v2026.12.05.7: 압력 변경 재처방의 앞 구간에도 앞 처방전의 시작일을 보낸다 — 전에는 뒤 구간에만 보냈다) */
 function docboxClaimHints(p,u,ym){
   const out={rx:'new',ct:'0',pay:'cash',bp:'0',dv:'0',cts:'',rxs:''};
   try{
@@ -2359,7 +2456,7 @@ function docboxClaimHints(p,u,ym){
     const dvs=devCtIn(p,u),dvc=dvs.length?dvs[dvs.length-1]:null;
     out.ct=((p.rentStart&&u.s&&u.e&&p.rentStart>=u.s&&p.rentStart<=u.e)||dvs.length)?'1':'0';
     if(dvc){out.dv=dvc.date;out.cts=(devCtOf(dvc)||{}).start||dvc.date;}
-    if(rx.s&&(rxRenewsOf(p).length||rx.changed||(u.frozen&&u.snap&&u.snap.rx&&rxChangesOf(p).length)))out.rxs=rx.s;
+    if(rx.s&&(rxRenewsOf(p).length||rx.changed||rx.next||(u.frozen&&u.snap&&u.snap.rx&&rxChangesOf(p).length)))out.rxs=rx.s;   /* rx.next(v2026.12.05.7): 압력 변경 전 처방전으로 내는 구간도 — 안 보내면 서류보관함이 새 처방전(늦은 것)을 고른다 */
     out.pay=(ov.payMethod||p.payMethod)==='card'?'card':'cash';
     const device=(u.frozen&&u.snap&&u.snap.pat&&u.snap.pat.device)||p.device;
     out.bp=device==='이중형'?(bipapBefore?'re':'new'):'0';
@@ -2491,13 +2588,17 @@ function openClaimView(pid,k){
     const o=state.months[kk]&&state.months[kk][p.id];
     if(o&&o.mask){firstMask=kk;break;}
   }
-  /* 처방 구분·기간: 순응중 구간 = 최초 처방(재처방 전일까지) / 순응후 구간 = 현재 처방(재처방일부터) */
+  /* 처방 구분·기간: 순응중 구간 = 최초 처방 / 순응후 구간 = 현재 처방(재처방일부터) — 압력 변경 재처방의 앞 구간은 앞 처방전의 처방기간 그대로(줄이지 않음 · v2026.12.05.7) */
   const post=u.phase==='post';
-  const rxp=(u.frozen&&u.snap&&u.snap.rx)?{s:u.snap.rx.s,e:u.snap.rx.e,kind:u.snap.rx.kind,stale:false,issue:u.snap.rx.issue||u.snap.rx.s}:rxPeriodFor(p,u);
+  const rxp=(u.frozen&&u.snap&&u.snap.rx)?snapRxOf(p,u):rxPeriodFor(p,u);
   const rxS=rxp.s,rxE=rxp.e,rxStale=rxp.stale,rxKind=rxp.kind,rxIssue=rxp.issue||rxp.s;
   /* 처방전 갱신: 이 구간이 새 처방전의 첫 청구인가(사용기간 첫날 = 처방기간 첫날) · 이 구간 안에서 새 처방전이 시작했는데 나누지 않은 달인가 · 사용기간이 처방기간 밖에 걸쳤는가 */
   const rnFirst=!u.frozen&&post&&rxp.renew&&rxp.renew.date===u.s;
   const rnInside=u.frozen?[]:rxRenewsOf(p).filter(x=>x.date>u.s&&x.date<=u.e);
+  /* 압력 변경 재처방이 가른 처방전(v2026.12.05.7): 이 구간이 앞 처방전(압력 변경 전)의 청구인가 · 새 처방전의 청구인가 — 고정된 구간도 지금의 재처방 이력으로 알린다 */
+  const rxL=(()=>{try{return rxPeriodFor(p,u);}catch(e){return {};}})();
+  const rxcNote=rxL.next?`<div class="cvaux" style="color:var(--navy)">💊 <b>압력 변경 전 처방전</b>으로 내는 청구입니다 — ${dot(rxL.next.date)}에 압력이 바뀐 새 처방전(${esc(rxL.next.from||'?')} → ${esc(rxL.next.to||'?')})이 나왔고, 이 청구는 그 전날까지의 사용분입니다. 처방기간은 앞 처방전에 적힌 · 공단에 등록된 <b>${dot(rxS)} ~ ${dot(rxE)}</b> 그대로입니다(압력을 바꿨다고 줄이지 않습니다).${rxp.fixed?` 청구 완료 때는 ~ ${dot(rxp.fixed)} 로 줄여 보관했던 값입니다(앞 판의 계산).`:''} 공단에 등록된 기간과 다르면 📋 환자 차트의 💊 압력 변경 재처방 줄 [✏️ 고치기]나 ✏️ 정보 고치기 › 재처방 이력에서 '앞 처방전 기간'을 고치세요.</div>`
+    :rxL.changed?`<div class="cvaux" style="color:var(--navy)">💊 <b>압력 변경 처방전</b>(${dot(rxL.changed.date)} · ${esc(rxL.changed.from||'?')} → ${esc(rxL.changed.to||'?')})으로 내는 청구입니다 — 그 전날까지의 사용분은 앞 처방전으로, 앞 처방전의 처방기간 그대로 따로 청구합니다.</div>`:'';
   const rxOut=!u.frozen&&!rxp.pend&&rxS&&rxE&&(u.s<rxS||u.e>rxE);
   /* 업체계약기간: 처방기간과 같다 — 기기 교체로 표준계약서를 다시 썼으면 그 바꾼 날부터(사용자 2026-11-23). 청구 완료 구간은 당시 값 */
   const ctS=(u.frozen&&u.snap)?(u.snap.ctS||rxS):(devCtStartFor(p,u,rxS,rxE)||rxS);
@@ -2558,6 +2659,7 @@ function openClaimView(pid,k){
       ${(!post&&PP.rentStartEst&&!PP.adaptStart)?`<div class="cvaux" style="color:var(--red)">⚠️ 계약시작일이 <b>추정값</b>(월청구자료의 청구 시작일)입니다 — 공단 화면의 처방기간·업체계약기간은 실제 날짜로 입력하고, LMTS 고객정보 파일을 넣거나 환자 정보에서 계약시작일을 확인해 주세요.</div>`:''}
       ${(post&&PP.passDateEst)?`<div class="cvaux" style="color:var(--red)">⚠️ 순응통과일·처방시작일이 <b>추정값</b>(월청구자료에 통과일이 없어 그 달 1일로 가정)입니다 — 공단 화면의 처방전발행일·처방기간은 실제 처방전 날짜로 입력하고, [환자 관리] 순응통과일에 재처방일을 넣어 주세요. ${esc(rxStartHints(PP))}</div>`:''}
       ${rxStale?`<div class="cvaux" style="color:var(--red)">⚠️ 처방종료일(${dot(p.rxEnd)})이 재처방 시작일보다 앞입니다 — 고객정보 가져오기(처방종료일 자동 갱신) 또는 환자 관리에서 처방종료일을 갱신하세요</div>`:''}
+      ${rxcNote}
       ${rnFirst?`<div class="cvaux" style="color:var(--navy)">📋 <b>새 처방전의 첫 청구</b>입니다 (처방기간 ${dot(rxS)} ~ ${dot(rxE)}${rxIssue!==rxS?` · 발행 ${dot(rxIssue)}`:''}) — 공단 화면에서 새 처방전을 등록하고, 처방전과 직전 처방기간의 사용 기록을 첨부합니다. 앞 처방전(${dot(rxp.renew.pS)} ~ ${dot(rxp.renew.pE)})의 사용분은 따로 청구합니다.</div>`:''}
       ${(!u.frozen&&rxp.pend)?`<div class="cvaux noprint" style="color:var(--red)">⚠️ <b>새 처방전의 날짜를 모릅니다</b> — LMTS 고객정보에서 처방 종료일만 ${dot((rxPendOf(p)||{}).end)} → ${dot(p.rxEnd)} 로 늘었습니다. 위 처방전발행일 · 처방기간은 실제 처방전과 다를 수 있으니, 📋 환자 차트 › 💊 처방 › <b>📋 처방 기간 연장</b>에 새 처방전 날짜를 적어 주세요(그날에서 청구가 나뉩니다). <button class="btn sm" data-act="rxPendFix" title="새 처방전을 받은 것이 아니라 LMTS의 처방 종료일을 고친 것뿐이면 누르세요 — 이 알림을 끄고 처방기간을 지금 값 그대로 씁니다">새 처방전 아님 (종료일만 고친 것)</button></div>`:''}
       ${rnInside.length?`<div class="cvaux" style="color:var(--red)">⚠️ 이 청구 기간 안(${rnInside.map(x=>dot(x.date)).join(', ')})에 <b>새 처방전</b>이 시작했는데 이 달은 나누지 않았습니다(적을 때 이미 승인번호 · 청구완료가 있던 달). 위 값은 앞 처방전 기준입니다 — 공단에는 처방전별로 나눠 내야 하니 이미 낸 내용을 확인하세요.</div>`:''}
@@ -2707,11 +2809,14 @@ function openClaimView(pid,k){
 }
 function fmtBiz(v){const d=digits(v);return d.length===10?`${d.slice(0,3)}-${d.slice(3,5)}-${d.slice(5)}`:v||'';}
 /* 환자 수정 폼의 재처방 이력 한 줄 */
-function rxcRowHtml(x){
-  return `<div class="rxcrow" style="display:flex;gap:6px;align-items:center;margin:3px 0;flex-wrap:wrap">
+/* 앞 처방전 기간(v2026.12.05.7): 압력을 바꾸기 전 처방전의 처방기간 — 적어 둔 값, 없으면 지금 계산한 값을 보여 준다(칸을 건드리지 않으면 저장해도 그대로) */
+function rxcRowHtml(x,p){
+  const pv=(p&&x.date)?rxcPrevOf(p,x.date):null,ps=x.pS||(pv?pv.s:''),pe=x.pE||(pv?pv.e:'');
+  return `<div class="rxcrow" data-ps0="${esc(ps)}" data-pe0="${esc(pe)}" data-sps="${esc(x.pS||'')}" data-spe="${esc(x.pE||'')}" data-end="${esc(x.end||'')}" style="display:flex;gap:6px;align-items:center;margin:3px 0;flex-wrap:wrap">
     <input type="date" class="rxc_date" value="${esc(x.date||'')}" style="width:150px" title="압력 변경 처방전 발행일(재처방일)">
     <span class="hint">압력</span><input class="rxc_from" value="${esc(x.from||'')}" placeholder="변경 전 (예: 4-15)" style="width:120px">
     <span class="hint">→</span><input class="rxc_to" value="${esc(x.to||'')}" placeholder="변경 후 (예: 6-12)" style="width:120px">
+    <span style="display:inline-flex;gap:6px;align-items:center" title="압력을 바꾸기 전 처방전의 처방기간 — 처방전에 적힌 · 공단에 등록된 그대로. 압력을 바꿔도 줄지 않습니다. 비워 두면 지금 처방 기간으로 계산합니다"><span class="hint" style="white-space:nowrap">앞 처방전 기간</span><input type="date" class="rxc_ps" value="${esc(ps)}" style="width:150px" title="앞 처방전(압력 변경 전)의 처방기간 시작일"><span class="hint">~</span><input type="date" class="rxc_pe" value="${esc(pe)}" style="width:150px" title="앞 처방전(압력 변경 전)의 처방기간 종료일 — 압력을 바꿔도 줄지 않습니다"></span>
     <button type="button" class="btn sm" data-rxc="del" title="이 줄 삭제">✕</button></div>`;
 }
 function esc2(v){return v?esc(v):'';}
@@ -3055,13 +3160,13 @@ $('#patTable').addEventListener('change',e=>{
   }
   if(f==='pressure'&&pressAskOn(p,v,rxChangesOf(p),fd(new Date()))){   /* 쓰던 환자의 처방압력이 바뀜 — 압력을 바꾼 날짜를 묻는다(v2026.12.05.2) */
     const old=p.pressure,pid=p.id;
-    const chk=d=>{const q=state&&state.patients.find(x=>x.id===pid);return q?pressRowPlan(q,rxChangesOf(q),q.rentStart,d,v,fd(new Date())):{err:'환자를 찾을 수 없습니다.'};};
+    const chk=(d,per)=>{const q=state&&state.patients.find(x=>x.id===pid);return q?pressRowPlan(q,rxChangesOf(q),q.rentStart,d,v,fd(new Date()),per):{err:'환자를 찾을 수 없습니다.'};};
     pressAsk(p,old,v,chk).then(a=>{
       if(!state)return;const q=state.patients.find(x=>x.id===pid);if(!q)return;
       if(!a){el.value=old;return;}   /* 그만두기 · Esc · 바깥 클릭 = 바꾸지 않음 */
       if(a==='fix'){q.pressure=v;histTag('👥 환자 관리 표');persist();return;}   /* 잘못 넣은 값만 고침 — 전과 같이 값만 */
-      const r=chk(a.date);if(r.err){el.value=old;showMsg('💊 처방압력',r.err);return;}
-      rxApply(q,{rxc:r.row,...(r.later?{}:{pressure:r.row.to})});
+      const r=chk(a.date,a);if(r.err){el.value=old;showMsg('💊 처방압력',r.err);return;}
+      rxApply(q,{rxc:r.row,...(r.later?{}:{pressure:r.row.to}),...(r.rxEndNew?{rxEndNew:r.rxEndNew}:null)});
       el.value=q.pressure||'';
       histTag('👥 환자 관리 표');histEffNext=a.date;persist();
     });
@@ -3257,8 +3362,8 @@ function openPatModal(id,src){
       <div><label>처방종료일 <span style="font-weight:400">(재처방 시 시작·종료 함께 갱신)</span></label><input type="date" id="f_rxEnd" value="${p.rxEnd||''}"></div>
       <div class="full"><label>순응통과일 = 첫 재처방일 — 이 날부터 본인부담 20%, 비우면 순응중(50%). <b>이후 재처방 때는 바꾸지 마세요</b></label>
         <input type="date" id="f_pass" value="${p.passDate||''}"></div>
-      <div class="full"><label>재처방(압력 변경) 이력 <span style="font-weight:400">— 압력이 바뀐 처방전이 나온 날짜. 그날부터 청구서·세금계산서·현금영수증이 따로 나가고, 새 처방전 기간은 그날 ~ 원래 만료일. LMTS 월청구자료는 이 경우 행을 나누지 않으므로 여기에 직접 넣습니다</span>${p.rxChangePending?` <span class="badge warn">LMTS 설정압력 ${esc(p.rxChangePending.from||'')} → ${esc(p.rxChangePending.to||'')} 변경 감지 — 날짜를 넣어 주세요</span>`:''}</label>
-        <div id="f_rxc">${rxChangesOf(p).map(x=>rxcRowHtml(x)).join('')}</div>
+      <div class="full"><label>재처방(압력 변경) 이력 <span style="font-weight:400">— 압력이 바뀐 처방전이 나온 날짜. 그날부터 청구서·세금계산서·현금영수증이 따로 나가고, 새 처방전 기간은 그날 ~ 원래 만료일. <b>앞 처방전의 처방기간은 줄지 않고 그대로 남습니다</b>(공단에 등록된 그대로 — '앞 처방전 기간' 칸). LMTS 월청구자료는 이 경우 행을 나누지 않으므로 여기에 직접 넣습니다</span>${p.rxChangePending?` <span class="badge warn">LMTS 설정압력 ${esc(p.rxChangePending.from||'')} → ${esc(p.rxChangePending.to||'')} 변경 감지 — 날짜를 넣어 주세요</span>`:''}</label>
+        <div id="f_rxc">${rxChangesOf(p).map(x=>rxcRowHtml(x,p)).join('')}</div>
         <button type="button" class="btn sm" data-rxc="add">＋ 재처방 추가</button></div>
       <div><label>순응 판정 · 연속 30일 사용기간(시작)</label><input type="date" id="f_awS" value="${p.adaptWinStart||''}"></div>
       <div><label>연속 30일 사용기간(종료) <span style="font-weight:400">(비우면 시작+29일)</span></label><input type="date" id="f_awE" value="${p.adaptWinEnd||''}"></div>
@@ -3334,7 +3439,7 @@ function openPatModal(id,src){
       /* 처방압력 칸만 먼저 바꿔 둔 경우(이력 없음): 변경 기록에서 바뀌기 전 값을 찾아 '변경 전'으로, 지금 값을 '변경 후'로 */
       if(!pend&&id&&curP&&!rxChangesOf(state.patients.find(x=>x.id===id)||{}).some(x=>x.to===curP)){
         for(const h of [...(state.hist||[])].reverse()){if(h.pid!==id)continue;const l=(h.lines||[]).find(z=>z.k==='pressure'&&!z.ym);if(l){if(l.b===curP&&l.a){from=l.a;to=curP;}break;}}}
-      $('#f_rxc').insertAdjacentHTML('beforeend',rxcRowHtml({date:'',from,to}));
+      $('#f_rxc').insertAdjacentHTML('beforeend',rxcRowHtml({date:'',from,to}));   /* 새 줄: 앞 처방전 기간은 비워 둔다 — 저장할 때 지금 처방 기간의 종료일을 남긴다 */
       const rows=$('#f_rxc').querySelectorAll('.rxcrow');const last=rows[rows.length-1];if(last)last.querySelector('.rxc_date').focus();}
     else if(b.dataset.rxc==='del'){b.closest('.rxcrow').remove();}
   });
@@ -3356,7 +3461,17 @@ function openPatModal(id,src){
       if(!date){showMsg('입력 확인','재처방 이력에 날짜가 빠진 줄이 있습니다.');return;}
       if(date<rentStart){showMsg('입력 확인',`재처방일 ${date}이 계약시작일 ${rentStart}보다 앞입니다.`);return;}
       if(rxcList.some(x=>x.date===date)){showMsg('입력 확인',`재처방일 ${date}이 두 번 들어 있습니다.`);return;}
-      rxcList.push({date,from,to});
+      /* 앞 처방전 기간: 칸을 건드리지 않았으면 적어 둔 값 그대로(없던 줄은 없는 채로), 고쳤으면 그 값을 적는다(둘 다 비우면 지움 = 지금 처방 기간으로 계산) */
+      const row={date,from,to},ps=(r.querySelector('.rxc_ps')||{}).value||'',pe=(r.querySelector('.rxc_pe')||{}).value||'';
+      if(r.dataset.end)row.end=r.dataset.end;   /* 순응기간 중 새 처방전의 종료일(따로 적은 것) */
+      if(ps===(r.dataset.ps0||'')&&pe===(r.dataset.pe0||'')){if(r.dataset.sps)row.pS=r.dataset.sps;if(r.dataset.spe)row.pE=r.dataset.spe;}
+      else if(ps||pe){
+        if(!ps||!pe){showMsg('입력 확인',`재처방 ${date}: 앞 처방전 기간은 시작일 · 종료일을 모두 넣어 주세요.\n(모르면 둘 다 비워 두세요 — 지금 처방 기간으로 계산합니다.)`);return;}
+        if(ps>=date){showMsg('입력 확인',`재처방 ${date}: 앞 처방전의 시작일(${ps})은 재처방일보다 앞이어야 합니다.`);return;}
+        if(pe<addDays(date,-1)){showMsg('입력 확인',`재처방 ${date}: 앞 처방전의 종료일(${pe})이 재처방 전날보다 앞입니다.\n처방전에 적힌 종료일을 그대로 넣어 주세요 — 압력을 바꿔도 줄지 않습니다.`);return;}
+        row.pS=ps;row.pE=pe;
+      }else row.cleared=true;
+      rxcList.push(row);
     }
     rxcList.sort((a,b)=>a.date<b.date?-1:1);
     const rrn=digits($('#f_rrn').value);
@@ -3370,14 +3485,15 @@ function openPatModal(id,src){
     /* 처방압력 칸을 손으로 바꿨는데 재처방 이력이 그 값을 설명하지 못하면 압력을 바꾼 날짜를 묻는다(v2026.12.05.2) — 날짜를 넣으면 재처방 이력 한 줄로(창에도 보이게), [잘못 넣은 값만 고침]이면 값만 */
     let pressFixOnly=false;
     if(prev&&pressAskOn(prev,$('#f_pressure').value,rxcList,fd(new Date()))){
-      const nvP=$('#f_pressure').value.trim(),chk=d=>pressRowPlan(prev,rxcList,rentStart,d,nvP,fd(new Date()));
+      const nvP=$('#f_pressure').value.trim(),chk=(d,per)=>pressRowPlan(prev,rxcList,rentStart,d,nvP,fd(new Date()),per);
       const a=await pressAsk(prev,prev.pressure,nvP,chk);
       if(!state)return;
       if(!a){const el=$('#f_pressure');if(el)el.focus();return;}
       if(a==='fix')pressFixOnly=true;
-      else{const r=chk(a.date);if(r.err){showMsg('입력 확인',r.err);return;}
+      else{const r=chk(a.date,a);if(r.err){showMsg('입력 확인',r.err);return;}
         rxcList.push(r.row);rxcList.sort((x,y)=>x.date<y.date?-1:1);
-        {const el=$('#f_pressure'),host=$('#f_rxc');if(el&&!r.later)el.value=r.row.to;if(host)host.insertAdjacentHTML('beforeend',rxcRowHtml(r.row));}}
+        {const el=$('#f_pressure'),host=$('#f_rxc'),eE=$('#f_rxEnd');if(el&&!r.later)el.value=r.row.to;if(host)host.insertAdjacentHTML('beforeend',rxcRowHtml(r.row,{...prev,rxChanges:rxcList}));
+          if(r.rxEndNew&&eE)eE.value=r.rxEndNew;}}   /* 새 처방전의 종료일이 다르게 적혀 나왔으면 처방 종료일 칸도 그 값으로 */
     }
     const obj={...(prev||{}),
       id:id||uid(),name,rrn,phone:digits($('#f_phone').value),addr:$('#f_addr').value.trim(),
@@ -3431,6 +3547,9 @@ function openPatModal(id,src){
       }
       if(prev&&prev.rxChangePending&&rxcList.some(x=>!prevL.some(y=>key(y)===key(x))))delete obj.rxChangePending;
       if(!rxcList.length)delete obj.rxChanges;}
+    /* 새로 적은 재처방 줄에는 앞 처방전의 종료일을 남긴다 — 고치기 전 환자 정보 기준(이번 저장에서 처방 종료일을 같이 바꿨어도 앞 처방전은 바뀌기 전 값이다) */
+    {const prevL=rxChangesOf(prev||{}),base={...(prev||obj),rxChanges:rxcList};
+      for(const x of rxcList){const cleared=x.cleared;delete x.cleared;if(cleared||x.pS||x.pE||prevL.some(y=>y.date===x.date))continue;const pv=rxcPrevOf(base,x.date);if(pv&&!pv.guess)x.pE=pv.e;}}
     /* 순응통과일이 바뀌면 최초 처방에 머문 처방시작일을 함께 옮김 (직접 넣은 재처방일은 유지) */
     {const pd=obj.passDate;obj.passDate=prev?prev.passDate:null;applyPassDate(obj,pd);}
     obj.passDateEst=!!(prev&&prev.passDateEst&&obj.passDate===prev.passDate&&obj.rxStart===prev.rxStart);   /* 날짜를 손대면 추정 해제 */
@@ -5469,7 +5588,7 @@ function claimxBuild(ym,opt){
       if(cd&&!opt.withClaimed){skip.push({...tag,g:'done',why:`청구 완료(${cd})`});continue;}
       /* 아래 값은 openClaimView 와 같은 식 — 청구 완료(고정) 구간은 당시 값 */
       const PP=(u.frozen&&u.snap&&u.snap.pat)?Object.assign({},p,u.snap.pat):Object.assign({},p,(dv=>({sn:dv.sn,model:dv.model,mfgYm:dv.mfgYm}))(devOn(p,u.e)));
-      const rxp=(u.frozen&&u.snap&&u.snap.rx)?{s:u.snap.rx.s,e:u.snap.rx.e,kind:u.snap.rx.kind,stale:false,issue:u.snap.rx.issue||u.snap.rx.s}:rxPeriodFor(p,u);
+      const rxp=(u.frozen&&u.snap&&u.snap.rx)?snapRxOf(p,u):rxPeriodFor(p,u);
       const kind=docboxClaimKind(p,u);
       const ctS=(u.frozen&&u.snap)?(u.snap.ctS||rxp.s):(devCtStartFor(p,u,rxp.s,rxp.e)||rxp.s);
       const docName=p.docName||(p.doctor||'').replace(/\(.*\)/,'').trim(),docLic=p.docLicense||((p.doctor||'').match(/\((\d+)\)/)||[])[1]||'';
@@ -5515,6 +5634,7 @@ function claimxBuild(ym,opt){
       if(digits(ta).length!==24)warn.push('세금계산서 승인번호가 24자리가 아님');
       if(!card&&u.bonin>0&&String(ca).length!==9)warn.push('현금영수증 승인번호가 9자리가 아님');
       if(rxp.renew&&rxp.renew.date===u.s)warn.push('새 처방전의 첫 청구');
+      if(rxp.next)warn.push(`압력 변경 전 처방전 — 처방기간은 줄이지 않고 처방전 그대로(~ ${rxp.e})`);
       if(ins.code==='SC')warn.push('차상위 — 공단 화면의 자격 · 금액 확인');
       if(u.phase==='post'&&c.avgMin==null)warn.push('순응후 평균사용시간이 비어 있음 — 월평균사용시간 칸이 빈 채로 나갑니다');
       if(!u.frozen&&devCtIn(p,u).some(x=>devCtOf(x).st==='todo'))warn.push('기기 교체 — 표준계약서를 아직 다시 쓰지 않음(청구에 첨부)');
@@ -6500,7 +6620,9 @@ function applyDocsSave(m,ctx){
     if(d&&p.rentStart&&d>p.rentStart&&!rxChangesOf(p).some(x=>x.date===d)){
       const lk=rxChangeLocked(p,[d]);
       if(lk)chg.push(`⚠️ 재처방(압력 변경) ${d} · ${p.pressure} → ${pres}: ${lk.replace('-','년 ')}월에 승인번호·청구완료가 있어 이력에 넣지 않음 — 해제 후 [환자 관리]에서 직접 입력`);
-      else{next.rxChanges=[...rxChangesOf(p),{date:d,from:p.pressure,to:pres}];chg.push(`재처방(압력 변경) 이력 추가: ${d} · ${p.pressure} → ${pres} (그날부터 청구 분리)`);}
+      else{const row={date:d,from:p.pressure,to:pres};
+        if(!(post&&(!p.passDate||p.passDateEst))){const pv=rxcPrevOf({...p,rxChanges:[...rxChangesOf(p),row]},d);if(pv&&!pv.guess)row.pE=pv.e;}   /* 앞 처방전의 종료일을 남긴다(순응 통과 처방이면 앞 처방전은 순응중 처방) */
+        next.rxChanges=[...rxChangesOf(p),row];chg.push(`재처방(압력 변경) 이력 추가: ${d} · ${p.pressure} → ${pres} (그날부터 청구 분리)`);}
     }
   }
   set('sn',String(r.sn||'').trim(),'S/N');set('psgDate',c.psgDate||'','PSG 검사일');set('ahi',String(r.ahi||'').trim(),'PSG AHI');
@@ -6656,7 +6778,7 @@ function histFmt(k,raw){
   if(k==='privWhy')return PRIV_WHY[v]||String(v);
   if(k==='cashUse')return v==='1'?'지출증빙':'소득공제';
   if(k==='phone')return fmtPhone(v);
-  if(k==='rxChanges'&&Array.isArray(v))return v.map(x=>`${String(x.date||'').slice(2)} ${x.from||'?'}→${x.to||'?'}`).join(', ');
+  if(k==='rxChanges'&&Array.isArray(v))return v.map(x=>`${String(x.date||'').slice(2)} ${x.from||'?'}→${x.to||'?'}${(x.pS||x.pE)?` (앞 처방전 ${x.pS?String(x.pS).slice(2)+' ':''}~ ${x.pE?String(x.pE).slice(2):''})`:''}${x.end?` (새 처방전 ~ ${String(x.end).slice(2)})`:''}`).join(', ');
   if(k==='trips'&&Array.isArray(v))return v.filter(t=>t&&t.dep).map(t=>`${t.dep.slice(5)}~${String(t.arr||'').slice(5)}`).join(', ');
   if(typeof v==='boolean')return v?'예':'아니오';
   if(Array.isArray(v))return `${v.length}건`;
@@ -6821,7 +6943,7 @@ function pressAskOn(p,newV,rxcs,today){
   return !(last&&normP(last.to)===b);
 }
 /* 받은 날짜의 검사 — {err} 또는 {row:{date,from,to},lines}. rxcs = 지금의 재처방 이력(수정 창에서는 창에 적힌 줄) · rentStart = 계약시작일(수정 창에서는 창의 값) */
-function pressRowPlan(p,rxcs,rentStart,date,newV,today){
+function pressRowPlan(p,rxcs,rentStart,date,newV,today,per){
   const to=normP(newV),L=(rxcs||[]).filter(x=>x&&x.date);
   if(!isYmd(date))return {err:'압력을 바꾼 날짜를 넣어 주세요.'};
   if(!/^\d{1,2}(\.\d)?(-\d{1,2}(\.\d)?)?$/.test(to))return {err:`압력 '${newV}' 모양을 확인해 주세요 (예: 4-7, 10).\n[그만두기]를 누르고 값을 고쳐 다시 넣어 주세요.`};
@@ -6833,9 +6955,11 @@ function pressRowPlan(p,rxcs,rentStart,date,newV,today){
   const from=pressureAt({...p,rxChanges:L},date)||p.pressure||'';
   if(normP(from)===to)return {err:`${date} 기준 압력이 이미 ${from} 입니다. 날짜를 확인해 주세요.`};
   const later=L.some(x=>x.date>date);
-  return {row:{date,from,to},later,lines:[`· 재처방(압력 변경) 이력 추가: ${date} · ${from||'?'} → ${to}`,'   그날부터 청구서·세금계산서·현금영수증이 나뉩니다','· 처방 기간은 그대로입니다',...(later?[`· 그 뒤 날짜의 재처방 이력이 있어 지금 처방압력 칸은 따로 확인합니다`]:[])]};
+  /* 두 처방전의 처방기간(v2026.12.05.7): per = 창에서 받은 값, 없으면 차트가 계산한 값 — 앞 처방전의 기간은 줄지 않고 그대로 남는다 */
+  const pp=rxcPerPlan(p,{...p,rxChanges:[...L.filter(x=>x.date!==date),{date,from,to}]},date,per);if(pp.err)return {err:pp.err};
+  return {row:{date,from,to,...pp.add},later,per:pp,...(pp.rxEndNew?{rxEndNew:pp.rxEndNew}:null),lines:[`· 재처방(압력 변경) 이력 추가: ${date} · ${from||'?'} → ${to}`,'   그날부터 청구서·세금계산서·현금영수증이 나뉩니다',...(pp.lines.length?pp.lines:['· 처방 기간은 그대로입니다']),...(later?[`· 그 뒤 날짜의 재처방 이력이 있어 지금 처방압력 칸은 따로 확인합니다`]:[])]};
 }
-/* 묻는 창 → {date}(이 날짜로 저장) · 'fix'(잘못 넣은 값만 고침 — 날짜 없이 값만) · null(그만두기 = 바꾸지 않음). check(date) = pressRowPlan */
+/* 묻는 창 → {date,oS,oE,nE}(이 날짜로 저장 — 두 처방전의 처방기간도 같이, v2026.12.05.7) · 'fix'(잘못 넣은 값만 고침 — 날짜 없이 값만) · null(그만두기 = 바꾸지 않음). check(date,per) = pressRowPlan */
 function pressAsk(p,oldV,newV,check){
   return dlgQueue((finish,mark)=>{
     const today=fd(new Date());
@@ -6845,20 +6969,36 @@ function pressAsk(p,oldV,newV,check){
         압력이 바뀐 처방전(재처방)을 받은 것이면 <b>압력을 바꾼 날짜</b>(그 처방전 날짜)를 넣어 주세요. 그날부터 청구서 · 세금계산서 · 현금영수증이 나뉘고, 재처방 이력에 남습니다.<br>
         전에 잘못 넣은 값을 바로잡는 것이면 [잘못 넣은 값만 고침]을 누르세요 — 날짜 없이 값만 바뀝니다.</div>
       <div class="cx-frow"><label style="min-width:5.4rem">바꾼 날짜</label><input type="date" id="prqD" max="${today}" style="width:9.5rem"></div>
+      <div id="prqPer" class="hidden">
+        <div class="cx-frow" id="prqOld"><label style="min-width:5.4rem">앞 처방전</label><input type="date" id="prqOs" style="width:9.5rem" title="압력을 바꾸기 전 처방전의 처방기간 시작일"><span style="margin:0 6px">~</span><input type="date" id="prqOe" style="width:9.5rem" title="압력을 바꾸기 전 처방전의 처방기간 종료일 — 압력을 바꿔도 줄지 않습니다"></div>
+        <div class="cx-frow"><label style="min-width:5.4rem">새 처방전</label><b id="prqNs" style="display:inline-block;min-width:9.5rem">—</b><span style="margin:0 6px">~</span><input type="date" id="prqNe" style="width:9.5rem" title="압력이 바뀐 새 처방전의 처방기간 종료일"></div>
+        <div class="hint" style="line-height:1.6;margin-top:2px">두 처방전에 적힌 <b>처방기간</b>을 확인해 주세요(차트가 아는 값을 채워 두었습니다). 앞 처방전의 기간은 <b>압력을 바꿔도 줄지 않고</b> 공단에 등록된 그대로 남습니다.</div>
+      </div>
       <div id="prqMsg" style="min-height:2.8rem;font-size:.82rem;line-height:1.6;margin-top:4px;white-space:pre-wrap"></div>
       <div class="actions" style="flex-wrap:wrap;row-gap:6px"><button class="btn" id="prqCancel" title="압력을 바꾸지 않고 돌아갑니다">그만두기</button><button class="btn" id="prqFix" title="처음부터 이 압력이었던 것으로 봅니다 — 청구는 나뉘지 않습니다">잘못 넣은 값만 고침</button><button class="btn primary" id="prqOk">이 날짜로 저장</button></div></div></div>`;
     const done=v=>{$('#dlgHost').innerHTML='';finish(v);};
-    const dE=$('#prqD'),msg=$('#prqMsg');
+    const dE=$('#prqD'),msg=$('#prqMsg'),box=$('#prqPer'),osE=$('#prqOs'),oeE=$('#prqOe'),neE=$('#prqNe');
+    /* 처방기간 칸: 날짜를 넣으면 차트가 아는 값으로 채우고(손댄 칸은 그대로 둔다), 그 값으로 다시 검사한다 */
+    const perNow=()=>box.classList.contains('hidden')?{}:{oS:$('#prqOld').classList.contains('hidden')?'':osE.value,oE:$('#prqOld').classList.contains('hidden')?'':oeE.value,nE:neE.value};
+    const fill=(el,v)=>{if(el.dataset.auto!=='0'){el.value=v||'';el.dataset.auto='1';}};
     const sync=()=>{
-      if(!isYmd(dE.value)){msg.textContent='';msg.style.color='';return;}
-      const r=check(dE.value);
+      if(!isYmd(dE.value)){msg.textContent='';msg.style.color='';box.classList.add('hidden');return;}
+      const r0=check(dE.value);
+      if(r0.err){box.classList.add('hidden');msg.textContent=r0.err;msg.style.color='var(--red)';return;}
+      const d=r0.per||{};
+      box.classList.remove('hidden');$('#prqOld').classList.toggle('hidden',!d.pv);$('#prqNs').textContent=dE.value;
+      if(d.pv){fill(osE,d.pv.s);fill(oeE,d.pv.e);}
+      fill(neE,d.base);
+      const r=check(dE.value,perNow());
       if(r.err){msg.textContent=r.err;msg.style.color='var(--red)';}else{msg.textContent=(r.lines||[]).join('\n');msg.style.color='';}};
     dE.addEventListener('input',sync);dE.addEventListener('change',sync);
+    for(const el of [osE,oeE,neE]){el.addEventListener('input',()=>{el.dataset.auto='0';sync();});el.addEventListener('change',sync);}
     $('#prqOk').onclick=()=>{
       if(!isYmd(dE.value)){msg.textContent='압력을 바꾼 날짜를 넣어 주세요.\n전에 잘못 넣은 값을 바로잡는 것이면 [잘못 넣은 값만 고침]을 누르세요.';msg.style.color='var(--red)';dE.focus();return;}
-      const r=check(dE.value);
+      sync();
+      const r=check(dE.value,perNow());
       if(r.err){msg.textContent=r.err;msg.style.color='var(--red)';return;}
-      done({date:dE.value});};
+      done({date:dE.value,...perNow()});};
     $('#prqFix').onclick=()=>done('fix');
     $('#prqCancel').onclick=()=>done(null);
     $('#prqBack').onclick=e=>{if(e.target.id==='prqBack')done(null);};
@@ -6867,8 +7007,11 @@ function pressAsk(p,oldV,newV,check){
   });
 }
 function rxApply(p,ops){
-  if(ops.rxc){p.rxChanges=[...rxChangesOf(p),ops.rxc].sort((a,b)=>a.date<b.date?-1:1);delete p.rxChangePending;}
+  if(ops.rxc){p.rxChanges=[...rxChangesOf(p),{...ops.rxc}].sort((a,b)=>a.date<b.date?-1:1);delete p.rxChangePending;
+    /* 앞 처방전의 종료일을 그 줄에 남긴다(처방 기간을 바꾸기 전에) — 순응 통과 처방 · 새 처방기간 첫날의 압력 변경은 앞 처방전이 따로 이력에 남는다 */
+    if(!(ops.pass&&ops.pass===ops.rxc.date)&&!(ops.renew&&ops.renew.date===ops.rxc.date))rxcStamp(p,ops.rxc.date);}
   if(ops.pressure)p.pressure=ops.pressure;
+  if(ops.rxEndNew)p.rxEnd=ops.rxEndNew;   /* 압력 변경으로 나온 새 처방전의 종료일이 앞 처방전과 다르게 적혀 있을 때(앞 처방전의 종료일은 그 줄의 pE 에 남는다) */
   if(ops.period&&(p.rxStart||p.rxEnd)){
     const k=!ops.pass?'이전 처방':(p.passDate&&p.rxStart&&p.rxStart>=p.passDate?'순응후·추정':'순응중');
     /* prevEnd: LMTS 로 종료일이 먼저 늘어나 있던 환자는 앞 처방전의 진짜 종료일(옛 값)을 이력에 남긴다 */
@@ -6947,6 +7090,104 @@ function awAskOn(p,passDate,today){
   if(['IN','MC'].includes(insOf(p).code))return false;
   return diffDays(passDate,today)<=100;
 }
+/* ═══ 📁 순응 판정 값을 서류보관함에서 가져오기 (v2026.12.05.5 — 사용자 2026-12-05 "네": "차트의 순응 판정 값 창에 서류보관함이 읽은 값을 미리 채워 드릴까요")
+   서류보관함 0.4.6 부터 순응후 처방전의 「순응도 평가」 칸(연이은 30일 사용기간 · 4시간 이상 사용일수)을 읽어 두고,
+   GET /api/chart/claimset?…&kind=pass 의 답에 eval:{state,from,to,days} 로 실어 준다(값과 상태만 — 이름 · 서류 번호 없음).
+   · 창의 칸이 모두 비어 있으면 그 값을 **채워만 둔다** — 저장은 사람이 처방전과 맞는지 보고 단추를 눌러야 된다(서류보관함은 인쇄된 글자만 읽는다).
+   · 칸에 이미 값이 있으면 덮어쓰지 않고 같은지 · 다른지만 알린다([서류보관함 값으로 바꾸기]).
+   · 실험실 '서류함'을 켠 곳에서만. 크롬이 연결을 아직 묻지 않았거나 막아 둔 곳에서는 저절로 두드리지 않고 단추를 보여 준다(허락 창이 불쑥 뜨지 않게).
+   · 앞 판의 서류보관함 · 꺼져 있을 때 · 없는 환자는 한 줄로 알리고 지금처럼 손으로 넣는다. 차트가 보내는 것은 번호 둘(차트번호 · 내부 번호)과 달뿐이다. */
+/* 서류보관함의 답 → {st,s,e,d4}.  st: ok 셋 다 있음 · part 일부만 · none 순응후 처방전에 값이 없음 · norx 값이 적힌 순응후 처방전이 없음(서류보관함의 norx · 빈 상태) · nopatient 없는 환자 · old 앞 판(이 칸을 모름) */
+function awDocboxRead(b){
+  if(!b||!b.found)return {st:'nopatient'};
+  if(b.eval===undefined)return {st:'old'};
+  const ev=b.eval||{},n=Number(ev.days),day=x=>isYmd(x)&&fd(pd(x))===x;   /* 달력에 있는 날짜만(13월 · 45일은 버린다) */
+  let s=day(ev.from)?ev.from:'',e=day(ev.to)?ev.to:'';
+  const d4=(ev.days!=null&&ev.days!==''&&Number.isInteger(n)&&n>=1&&n<=31)?n:null;
+  if(s&&e&&e<s){s='';e='';}   /* 앞뒤가 뒤집힌 기간은 쓰지 않는다 */
+  if(!s&&!e&&d4==null)return {st:ev.state==='none'?'none':'norx'};
+  return {st:(s&&e&&d4!=null)?'ok':'part',s,e,d4};
+}
+/* 묻기. force 는 사람이 단추를 눌렀을 때(크롬이 허락을 물어도 된다). st 가 더 있다: off 실험실 꺼짐 · ask 크롬이 아직 안 물었거나 막아 둠 · down 못 이음 */
+async function awDocboxGet(p,passDate,force){
+  if(!labOn('docbox')||!p||!p.id)return {st:'off'};
+  const ym=isYmd(passDate)?passDate.slice(0,7):fd(new Date()).slice(0,7);
+  let timer=null;
+  try{
+    if(!force&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){const perm=await docboxPermission();if(perm==='denied'||perm==='prompt')return {st:'ask'};}
+    const ac=(typeof AbortController==='function')?new AbortController():null;
+    if(ac)timer=setTimeout(()=>{try{ac.abort();}catch(e){}},8000);
+    const r=await fetch(`${DOCBOX}/api/chart/claimset?c=${encodeURIComponent(p.mgmtCode||'')}&i=${encodeURIComponent(p.id)}&kind=pass&month=${ym}`,{cache:'no-store',...(ac?{signal:ac.signal}:null)});
+    if(!r.ok)return {st:'down'};
+    return awDocboxRead(await r.json());
+  }catch(e){return {st:'down'};}
+  finally{clearTimeout(timer);}
+}
+const awDocboxTxt=v=>[(v.s||v.e)?`연속 30일 ${v.s||'?'} ~ ${v.e||'?'}`:'',v.d4!=null?`4시간 이상 ${v.d4}일`:''].filter(Boolean).join(' · ');
+/* 창의 세 칸(o.s · o.e · o.d)과 알림 줄(o.box)에 붙인다. o.sync 는 그 창의 경고 다시 그리기, o.okName 은 저장 단추의 이름 */
+function awDocboxWire(p,passDate,o){
+  const box=o.box;if(!box)return;
+  if(!labOn('docbox')||!p||!p.id){box.style.display='none';return;}
+  let last=null,filled=false,busy=false;
+  const ym=isYmd(passDate)?passDate.slice(0,7):fd(new Date()).slice(0,7);
+  const alive=()=>document.body.contains(box);
+  const cur=()=>({s:o.s.value||'',e:(o.e.dataset.auto==='1'&&!o.s.value)?'':(o.e.value||''),d:String(o.d.value==null?'':o.d.value).trim()});
+  const blank=c=>!c.s&&!c.e&&c.d==='';
+  const same=(c,v)=>(!v.s||c.s===v.s)&&(!v.e||c.e===v.e)&&(v.d4==null||c.d===String(v.d4));
+  const tint=(el,on)=>{el.style.background=on?'#eff6ff':'';};
+  const fill=(v,over)=>{
+    if(v.s&&(over||!o.s.value)){o.s.value=v.s;tint(o.s,true);}
+    if(v.e&&(over||!o.e.value||o.e.dataset.auto==='1')){o.e.value=v.e;o.e.dataset.auto='';tint(o.e,true);}
+    if(v.d4!=null&&(over||String(o.d.value||'')==='')){o.d.value=v.d4;tint(o.d,true);}
+    filled=true;try{o.sync();}catch(e){}
+  };
+  const B=(a,t,title)=>`<button type="button" class="btn sm" data-dbx="${a}"${title?` title="${esc(title)}"`:''} style="margin-left:6px">${t}</button>`;
+  const again=B('get','다시 찾기','서류보관함에 처방전을 넣었거나 값을 적었으면 다시 찾습니다');
+  const view=B('open','처방전 보기','서류보관함에서 이 환자의 순응 통과 청구에 낼 서류를 엽니다 — 처방전을 열어 값을 견줘 볼 수 있습니다');
+  const paint=()=>{
+    if(!alive())return;
+    if(busy){box.innerHTML='<span class="hint">📁 서류보관함에서 처방전의 값을 찾는 중…</span>';return;}
+    const r=last;if(!r){box.innerHTML='';return;}
+    const c=cur(),lack=r.st==='part'?[(!r.s||!r.e)?'연속 30일 사용기간':'',r.d4==null?'4시간 이상 사용일수':''].filter(Boolean).join(' · '):'';
+    const tail=lack?`<br><span style="color:#b45309">서류보관함이 읽지 못한 칸(${lack})은 처방전을 보고 넣어 주세요.</span>`:'';
+    let h='';
+    if(r.st==='ok'||r.st==='part'){
+      const t=esc(awDocboxTxt(r));
+      if(blank(c))h=`📁 서류보관함이 처방전에서 읽어 둔 값: <b>${t}</b>${B('use','이 값으로 채우기')}${view}${tail}`;
+      else if(same(c,r))h=filled
+        ?`<span style="color:#1d4ed8">📁 서류보관함이 순응후 처방전에서 읽은 값을 채웠습니다 — <b>${t}</b></span>${view}<br>`
+          +(lack?`<b>처방전과 맞는지 보고</b>, <span style="color:#b45309">서류보관함이 읽지 못한 칸(${lack})은 처방전을 보고 넣은 뒤</span> [${esc(o.okName||'저장')}]을 눌러 주세요.`
+                :`<b>처방전과 맞는지 보고</b> [${esc(o.okName||'저장')}]을 눌러 주세요(서류보관함은 인쇄된 글자만 읽습니다).`)
+        :`<span style="color:var(--green)">📁 서류보관함이 처방전에서 읽은 값과 같습니다 ✓</span> <span class="hint">${t}</span>${view}${tail}`;
+      else h=`<span style="color:#b45309">⚠️ 서류보관함이 처방전에서 읽은 값은 <b>${t}</b> 입니다 — 지금 칸의 값과 다릅니다.</span>${B('use','서류보관함 값으로 바꾸기')}${view}<br><span class="hint">어느 쪽이 맞는지 처방전을 보고 정해 주세요.</span>${tail}`;
+    }
+    else if(r.st==='none')h=`<span class="hint">📁 서류보관함의 순응후 처방전에 이 값이 없습니다(적혀 있지 않거나, 손으로 쓴 글씨라 읽지 못한 것) — 처방전을 보고 넣어 주세요.</span>${view}${again}`;
+    /* norx · 빈 상태: 순응후 처방전이 없거나, 넣었지만 단계가 '순응후'가 아니고 값도 없는 것(서류보관함 세션 확인 2026-12-05 — 값이 적혀 있으면 단계와 상관없이 온다) */
+    else if(r.st==='norx')h=`<span class="hint">📁 서류보관함에 값이 적힌 순응후 처방전이 아직 없습니다 — 처방전을 넣으면 여기에 채워집니다.<br>이미 넣었다면 서류보관함에서 그 처방전의 단계(순응후)와 순응도 평가 값을 봐 주세요.</span>${view}${again}`;
+    else if(r.st==='nopatient')h='<span class="hint">📁 서류보관함에 아직 없는 환자입니다 — 값은 처방전을 보고 넣어 주세요.</span>';
+    else if(r.st==='old')h='<span class="hint">📁 이 PC의 서류보관함은 앞 판이라 처방전의 값을 가져오지 못합니다(0.4.6 부터) — 값은 처방전을 보고 넣어 주세요.</span>';
+    else if(r.st==='ask')h=`<span class="hint">📁 서류보관함이 순응후 처방전에서 읽어 둔 값이 있으면 가져옵니다.</span>${B('get','📁 서류보관함에서 가져오기','크롬이 "이 기기의 프로그램에 연결"을 물으면 [허용]을 눌러 주세요')}`;
+    else if(r.st==='down')h=`<span class="hint">📁 서류보관함에 연결하지 못했습니다 — 켜져 있는지 봐 주세요. 값은 처방전을 보고 넣어도 됩니다.</span>${again}`;
+    box.innerHTML=h;
+  };
+  const go=async force=>{
+    if(busy)return;busy=true;paint();
+    let r;try{r=await awDocboxGet(p,passDate,force);}catch(e){r={st:'down'};}
+    busy=false;if(!alive())return;
+    last=r;
+    if((r.st==='ok'||r.st==='part')&&blank(cur()))fill(r,false);   /* 칸이 모두 비었을 때만 채운다 — 넣던 값은 건드리지 않는다 */
+    paint();
+  };
+  box.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-dbx]');if(!b)return;
+    const a=b.dataset.dbx;
+    if(a==='get')go(true);
+    else if(a==='use'&&last&&(last.st==='ok'||last.st==='part')){fill(last,true);paint();}
+    else if(a==='open'){try{openDocbox(p,{kind:'pass',month:ym});}catch(e){}}
+  });
+  for(const el of [o.s,o.e,o.d])el.addEventListener('input',()=>{tint(el,false);if(el===o.s&&o.e.dataset.auto==='1')tint(o.e,false);paint();});
+  go(false);
+}
 /* 순응통과일을 적는 세 곳(📋 환자 차트의 ✅ 순응 통과 처방 · ✏️ 환자 수정 창 · 👥 환자 관리 표)에서 값이 비었을 때 저장 전에 띄우는 창
    → {s,e,d4}(넣음) · null(그만두기 = 저장하지 않고 돌아감).
    v2026.12.05.3 부터 건너뛸 수 없다(사용자 2026-12-05 "[지금은 모름] 단추를 없애 값 없이는 저장 못 하게" → "네") — awAskOn 에 드는 환자는 값을 넣어야 순응통과일이 저장된다.
@@ -6961,6 +7202,7 @@ function awAsk(p,passDate,cur){
         <b>이 값을 넣어야 순응통과일이 저장됩니다.</b></div>
       <div class="cx-frow"><label style="min-width:5.4rem">연속 30일</label><input type="date" id="awqS" value="${esc(s0)}" style="width:9.5rem"><span style="margin:0 2px">~</span><input type="date" id="awqE" value="${esc(e0)}" style="width:9.5rem" title="비우면 시작일 + 29일"></div>
       <div class="cx-frow"><label style="min-width:5.4rem">4시간 이상</label><input type="number" id="awq4" min="0" max="30" value="${esc(d0)}" placeholder="예: 24" style="width:5rem"><span class="hint">일</span></div>
+      <div id="awqDbx" style="font-size:.82rem;line-height:1.7;margin-top:6px"></div>
       <div id="awqMsg" style="min-height:1.4rem;font-size:.82rem;line-height:1.6;margin-top:4px"></div>
       <div class="actions" style="flex-wrap:wrap;row-gap:6px"><button class="btn" id="awqCancel" title="저장하지 않고 돌아갑니다">그만두기</button><button class="btn primary" id="awqOk">넣고 계속</button></div></div></div>`;
     const done=v=>{$('#dlgHost').innerHTML='';finish(v);};
@@ -6980,6 +7222,7 @@ function awAsk(p,passDate,cur){
     $('#awqBack').onclick=e=>{if(e.target.id==='awqBack')done(null);};
     dE.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#awqOk').click();}});
     sync();
+    awDocboxWire(p,passDate,{box:$('#awqDbx'),s:sE,e:eE,d:dE,sync,okName:'넣고 계속'});   /* 📁 서류보관함이 처방전에서 읽어 둔 값(v2026.12.05.5) */
     setTimeout(()=>{const el=s0?dE:sE;if(el)el.focus();},50);
   });
 }
@@ -6993,6 +7236,7 @@ function awDialog(p){
         순응 통과용 사용 보고서나 LMTS 순응중 관리 화면(통과시작일 · 통과종료일 · 4시간사용일)에서 봅니다.${p.passDate?` 순응통과일 ${esc(p.passDate)}.`:''}</div>
       <div class="cx-frow"><label style="min-width:5.4rem">연속 30일</label><input type="date" id="awS" value="${esc(cur.s)}" style="width:9.5rem"><span style="margin:0 2px">~</span><input type="date" id="awE" value="${esc(cur.e)}" style="width:9.5rem" title="비우면 시작일 + 29일"></div>
       <div class="cx-frow"><label style="min-width:5.4rem">4시간 이상</label><input type="number" id="aw4" min="0" max="30" value="${cur.d4==null?'':cur.d4}" placeholder="예: 24" style="width:5rem"><span class="hint">일</span></div>
+      <div id="awDbx" style="font-size:.82rem;line-height:1.7;margin-top:6px"></div>
       <div id="awMsg" style="min-height:1.4rem;font-size:.82rem;line-height:1.6;margin-top:4px"></div>
       <div class="actions"><button class="btn" id="awCancel">그만두기</button><button class="btn primary" id="awSave">저장</button></div></div></div>`;
     const done=v=>{$('#dlgHost').innerHTML='';finish(v);};
@@ -7015,6 +7259,7 @@ function awDialog(p){
     $('#awCancel').onclick=()=>done(false);
     $('#awBack').onclick=e=>{if(e.target.id==='awBack')done(false);};
     sync();setTimeout(()=>{try{(cur.s?dE:sE).focus();}catch(e){}},0);
+    awDocboxWire(p,p.passDate||'',{box:$('#awDbx'),s:sE,e:eE,d:dE,sync,okName:'저장'});   /* 📁 서류보관함이 처방전에서 읽어 둔 값(v2026.12.05.5) */
   });
 }
 function rxPlan(p,f){
@@ -7040,7 +7285,12 @@ function rxPlan(p,f){
     if(!to)return {err:'바뀐 압력을 넣어 주세요 (예: 4-7).'};
     if(to===normP(cur))return {err:`${date} 기준 압력이 이미 ${cur} 입니다.`};
     const e=addPress();if(e)return {err:e};
-    lines.push(`· 처방 기간은 그대로 (~ ${p.rxEnd||'?'})`);
+    {/* 두 처방전의 처방기간(v2026.12.05.7): 창에 적은 값(r.oS · r.oE 앞 처방전 · r.end 새 처방전의 종료일), 비면 차트가 계산한 값 */
+      const pp=rxcPerPlan(p,{...p,rxChanges:[...rxChangesOf(p),ops.rxc]},date,{oS:r.oS,oE:r.oE,nE:r.end});
+      if(pp.err)return {err:pp.err};
+      Object.assign(ops.rxc,pp.add);if(pp.rxEndNew)ops.rxEndNew=pp.rxEndNew;
+      if(pp.lines.length)lines.push(...pp.lines);else lines.push(`· 처방 기간은 그대로 (~ ${p.rxEnd||'?'})`);
+      rx.end=pp.nE||'';if(pp.pv){rx.oS=pp.oS;rx.oE=pp.oE;}}
   }else if(type==='pass'){
     const ins=insOf(p),R=x=>Math.round(x*100)+'%',old=p.passDate||null;
     if(old&&!p.passDateEst&&old!==date)return {err:`이미 순응통과일이 ${old} 입니다.\n· 그 뒤에 받은 처방전이면 '📋 처방 기간 연장'을 고르세요.\n· 순응통과일이 틀렸으면 ✏️ 정보 고치기에서 고쳐 주세요.`};
@@ -7125,6 +7375,8 @@ function rxRevertPlan(p,n){
     const back=(r.prev&&r.prev.pressure)||r.from;
     if(normP(p.pressure)===normP(r.to)&&back){ops.pressure=back;lines.push(`· 처방압력: ${p.pressure} → ${back}`);}
     else lines.push(`· 처방압력은 그 뒤에 따로 바뀌어(${p.pressure||'—'}) 그대로 둡니다`);
+    /* 이 기록이 새 처방전의 종료일로 처방 종료일 칸을 바꿨으면(압력 변경 재처방 · v2026.12.05.7) 그것도 되돌린다 — 그 뒤에 또 바뀌었으면 그대로 */
+    if(r.type==='press'&&r.prev&&r.prev.rxEnd&&r.end&&r.end!==r.prev.rxEnd&&p.rxEnd===r.end){ops.rxEndBack=r.prev.rxEnd;lines.push(`· 처방 종료일: ${p.rxEnd} → ${r.prev.rxEnd}`);}
   }
   if(r.type==='pass'){
     const pv=r.prev||{},back=pv.passDate||null;
@@ -7166,6 +7418,7 @@ function rxRevertApply(p,ops){
   if(ops.privDel){delete p.privFrom;delete p.privTo;delete p.privWhy;delete p.privRemind;p.memo=privMemoSync(p.memo,p);}   /* 💵 개인사용 전환 되돌리기 */
   if(ops.rxcDel){p.rxChanges=rxChangesOf(p).filter(x=>x.date!==ops.rxcDel);if(!p.rxChanges.length)delete p.rxChanges;}
   if(ops.pressure)p.pressure=ops.pressure;
+  if(ops.rxEndBack)p.rxEnd=ops.rxEndBack;
   if(ops.pass){applyPassDate(p,ops.pass.date);p.passDateEst=!!(ops.pass.date&&ops.pass.est);}
   if(ops.aw){p.adaptWinStart=ops.aw.s;p.adaptWinEnd=ops.aw.e;p.adaptDays4h=ops.aw.d4;}
   if(ops.renewDel){p.rxRenews=rxRenewsOf(p).filter(x=>x.date!==ops.renewDel);if(!p.rxRenews.length)delete p.rxRenews;}
@@ -7266,7 +7519,7 @@ function autoPlanRent(p,v,today){
     const w=autoLockNote(p,p.rentStart,start,'계약시작일을');if(w)lines.push(w);}
   if(est)lines.push(chS?"· 계약시작일의 '추정' 표시를 풉니다":`· 계약시작일 ${start} — '추정' 표시를 풉니다(이 날짜로 확정)`);
   if(chE)lines.push(`· 처방 종료일: ${p.rxEnd||'없음'} → ${rxEnd}`);
-  return {lines,apply(){if(chS){if(follow)p.rxStart=start;p.rentStart=start;clearManualDays(p.id);}if(chS||est)delete p.rentStartEst;if(chE)p.rxEnd=rxEnd;}};
+  return {lines,apply(){if(chS){if(follow)p.rxStart=start;p.rentStart=start;clearManualDays(p.id);}if(chS||est)delete p.rentStartEst;if(chE){rxcFollowEnd(p,p.rxEnd,rxEnd);p.rxEnd=rxEnd;}}};
 }
 function autoPlanRentEnd(p,v){
   const end=String(v.end||'').trim(),old=p.rentEnd||'';
@@ -7320,9 +7573,10 @@ function autoPlanRxPer(p,v){
   if(chS)lines.push(`· 처방 시작일: ${p.rxStart||'없음'} → ${start}`);
   if(chE)lines.push(`· 처방 종료일: ${p.rxEnd||'없음'} → ${end}`);
   if(chS&&p.passDate&&p.rxStart===p.passDate)lines.push(`· ⚠️ 순응통과일(${p.passDate})은 그대로입니다 — 통과일이 틀린 것이면 ✅ 순응 통과 줄에서 고치세요(처방 시작일이 같이 따라옵니다)`);
+  {const rc=chE?rxChangesOf(p).filter(x=>x.pE&&x.pE===p.rxEnd&&end>=addDays(x.date,-1)):[];if(rc.length)lines.push(`· 압력 변경 재처방(${rc.map(x=>x.date).join(', ')})에 남겨 둔 앞 처방전의 종료일도 같이 고칩니다: ${p.rxEnd} → ${end}`);}
   lines.push('· 청구서 · 서류에 적히는 처방기간이 바뀌고, 처방이 비는 날(전액 본인부담)도 다시 계산합니다');
   {const w=autoLockNote(p,p.rxEnd,end,'처방 종료일을')||autoLockNote(p,p.rxStart,start,'처방 시작일을');if(w)lines.push(w);}
-  return {lines,apply(){if(chS){p.rxStart=start;p.passDateEst=false;}if(chE)p.rxEnd=end;}};
+  return {lines,apply(){if(chS){p.rxStart=start;p.passDateEst=false;}if(chE){rxcFollowEnd(p,p.rxEnd,end);p.rxEnd=end;}}};
 }
 function autoPlanRxc(p,oldDate,v,today){   /* v 가 없으면 지우기 */
   const L=rxChangesOf(p),i=L.findIndex(x=>x.date===oldDate);
@@ -7343,7 +7597,15 @@ function autoPlanRxc(p,oldDate,v,today){   /* v 가 없으면 지우기 */
   if(chT&&!okP(to))return {err:`압력 '${v.to}' 모양을 확인해 주세요 (예: 4-7, 10).`};
   if(chF&&from&&!okP(from))return {err:`압력 '${v.from}' 모양을 확인해 주세요 (예: 4-7, 10).`};
   if(from&&from===to)return {err:'변경 전과 변경 후 압력이 같습니다.'};
-  if(!chD&&!chF&&!chT)return {same:true};
+  /* 앞 처방전(압력을 바꾸기 전)의 처방기간 — 창에 그 칸이 있을 때만(v2026.12.05.7). 보여 준 값 그대로면 건드리지 않는다 */
+  const pv0=rxcPrevOf(p,o.date),hasP=v.pS!==undefined||v.pE!==undefined,pS=String(v.pS||'').trim(),pE=String(v.pE||'').trim();
+  const chP=hasP&&(pS!==(o.pS||(pv0&&pv0.s)||'')||pE!==(o.pE||(pv0&&pv0.e)||''));
+  if(chP&&(pS||pE)){
+    if(!isYmd(pS)||!isYmd(pE))return {err:'앞 처방전의 처방기간은 시작일 · 종료일을 모두 넣어 주세요.\n(모르면 둘 다 비우세요 — 지금 처방 기간으로 계산합니다.)'};
+    if(pS>=date)return {err:`앞 처방전의 시작일(${pS})은 압력을 바꾼 날짜보다 앞이어야 합니다.`};
+    if(pE<addDays(date,-1))return {err:`앞 처방전의 종료일(${pE})이 압력을 바꾼 전날보다 앞입니다.\n처방전에 적힌 종료일을 그대로 넣어 주세요 — 압력을 바꿔도 줄지 않습니다.`};
+  }
+  if(!chD&&!chF&&!chT&&!chP)return {same:true};
   if(chD){
     if(p.rentStart&&date<p.rentStart)return {err:`바꾼 날짜 ${date}이 계약시작일 ${p.rentStart}보다 앞입니다.`};
     if(date>today)return {err:'바꾼 날짜가 오늘보다 뒤입니다.'};
@@ -7351,11 +7613,14 @@ function autoPlanRxc(p,oldDate,v,today){   /* v 가 없으면 지우기 */
     const lk=rxChangeLocked(p,[o.date,date]);if(lk)return {err:lockMsg(lk)};
   }
   const row={...o,date,from:chF?from:o.from,to:chT?to:o.to},next=[...L.filter((x,j)=>j!==i),row].sort((a,b)=>a.date<b.date?-1:1);
+  if(chP){if(pS){row.pS=pS;row.pE=pE;}else{delete row.pS;delete row.pE;}}
+  if(!chP&&chD&&row.pE&&row.pE<addDays(date,-1))return {err:`이 줄에 남겨 둔 앞 처방전의 종료일(${row.pE})이 새 날짜의 전날보다 앞입니다.\n앞 처방전 종료 칸을 같이 고쳐 주세요.`};
   const newP=(follows&&chT&&next[next.length-1]===row)?row.to:'',lines=[];
   if(chD)lines.push(`· 압력을 바꾼 날짜: ${o.date} → ${date}\n   청구가 나뉘는 날이 바뀝니다`);
   if(chF||chT)lines.push(`· 압력: ${o.from||'?'} → ${o.to||'?'}  ⇒  ${row.from||'?'} → ${row.to||'?'}`);
   if(newP)lines.push(`· 처방압력: ${p.pressure||'—'} → ${newP}`);
   else if(chT&&!follows)lines.push('· 지금 처방압력 칸은 그대로 둡니다 — 다르면 ✏️ 정보 고치기에서 맞춰 주세요');
+  if(chP)lines.push(pS?`· 앞 처방전(압력 변경 전)의 처방기간: ${(o.pS||(pv0&&pv0.s)||'?')} ~ ${(o.pE||(pv0&&pv0.e)||'?')}  ⇒  ${pS} ~ ${pE}\n   바꾼 날 전날까지의 청구에 적히는 처방기간 · 업체계약기간이 바뀝니다(금액 · 청구 구간은 그대로)`:'· 앞 처방전의 처방기간으로 적어 둔 값을 지웁니다 — 지금 처방 기간으로 계산합니다');
   return {lines,apply(){p.rxChanges=next;if(newP)p.pressure=newP;}};
 }
 const autoTripYms=(p,t)=>Object.keys(state.months||{}).filter(ym=>(getOv(ym,p.id).trips||[]).some(x=>x&&x.dep===t.dep&&x.arr===t.arr)).sort();
@@ -7443,8 +7708,11 @@ function autoEditOpen(pid,kind,key){
       fields:[{k:'start',label:'처방 시작일',type:'date',val:p.rxStart||''},{k:'end',label:'처방 종료일',type:'date',val:p.rxEnd||''}],
       plan:W((q,v)=>autoPlanRxPer(q,v)),lmts:'LMTS 고객정보를 다시 가져오면 처방 종료일은 LMTS 값으로 바뀝니다 — LMTS 도 고쳐 주세요.'};
   }else if(kind==='rxc'){const x=rxChangesOf(p).find(z=>z.date===key);if(!x)return Promise.resolve(false);
-    o={title:'💊 압력 변경 재처방 고치기',intro:'압력이 바뀐 처방전(재처방)을 받은 날과 압력입니다. <b>이 날짜부터 청구서 · 세금계산서 · 현금영수증이 나뉩니다.</b>',
-      fields:[{k:'date',label:'바꾼 날짜',type:'date',val:x.date},{k:'from',label:'변경 전 압력',val:x.from||'',w:'7rem',ph:'예: 4-15'},{k:'to',label:'변경 후 압력',val:x.to||'',w:'7rem',ph:'예: 6-12'}],
+    const pv=rxcPrevOf(p,x.date),nw=rxcNewOf(p,x.date),withP=!!(pv||x.pS||x.pE);   /* 쓰던 처방전을 가르는 재처방이면 앞 처방전의 처방기간도 보여 주고 고친다 */
+    o={title:'💊 압력 변경 재처방 고치기',intro:'압력이 바뀐 처방전(재처방)을 받은 날과 압력입니다. <b>이 날짜부터 청구서 · 세금계산서 · 현금영수증이 나뉩니다.</b>'
+        +(withP?`<br>앞 처방전(압력을 바꾸기 전)의 처방기간은 <b>처방전에 적힌 · 공단에 등록된 그대로</b>입니다 — 압력을 바꿨다고 줄지 않습니다(바꾼 날 전날까지의 청구에 이 기간이 적힙니다).${nw?` 새 처방전의 처방기간은 ${esc(nw.s)} ~ ${esc(nw.e)} 입니다.`:''}`:''),
+      fields:[{k:'date',label:'바꾼 날짜',type:'date',val:x.date},{k:'from',label:'변경 전 압력',val:x.from||'',w:'7rem',ph:'예: 4-15'},{k:'to',label:'변경 후 압력',val:x.to||'',w:'7rem',ph:'예: 6-12'},
+        ...(withP?[{k:'pS',label:'앞 처방전 시작',type:'date',val:x.pS||(pv&&pv.s)||''},{k:'pE',label:'앞 처방전 종료',type:'date',val:x.pE||(pv&&pv.e)||'',hint:' 처방전에 적힌 그대로'}]:[])],
       plan:W((q,v)=>autoPlanRxc(q,key,v,today)),del:{label:'이 재처방 지우기',plan:W(q=>autoPlanRxc(q,key,null,today))},
       lmts:'LMTS 의 설정압력과 다르면, 고객정보를 다시 가져올 때 처방압력이 LMTS 값으로 바뀌고 \'압력 변경 감지\'가 뜹니다.'};
   }else if(kind==='trip'){const [dep,arr]=String(key||'').split('|'),old={dep,arr};
@@ -7463,7 +7731,7 @@ function chartAutoItems(p){
   if(p.passDate&&!rxNoteOn(p.id,p.passDate,'pass'))it.push({date:p.passDate,f:'rx',lab:'순응',ed:'pass',txt:`✅ 순응 통과 — 본인부담 ${Math.round(insOf(p).post*100)}% 시작${p.adaptDays4h!=null?` · 연속 30일 중 4시간 이상 ${p.adaptDays4h}일`:''}${p.passDateEst?' (날짜 추정)':''}`});
   if(p.rxStart&&p.rxStart!==p.rentStart&&!rxNoteOn(p.id,p.rxStart,'ext')&&!rxNoteOn(p.id,p.rxStart,'pass'))it.push({date:p.rxStart,f:'rx',lab:'처방',ed:'rxper',txt:`📋 ${p.passDate&&p.rxStart>=p.passDate?'순응 후 ':''}처방 ${p.rxStart.slice(2)} ~ ${p.rxEnd?p.rxEnd.slice(2):'?'}`});
   for(const h of (p.rxHist||[]))if(h&&(h.start||h.end))it.push({date:h.start||h.end,f:'rx',lab:'처방',txt:`📋 이전 처방${h.kind?`(${h.kind})`:''} ${h.start?h.start.slice(2):'?'} ~ ${h.end?h.end.slice(2):'?'}`});
-  for(const x of rxChangesOf(p))if(!rxNoteOn(p.id,x.date,'press'))it.push({date:x.date,f:'rx',lab:'재처방',ed:'rxc',key:x.date,txt:`💊 압력 변경 재처방 ${x.from||'?'} → ${x.to||'?'} cmH₂O`});
+  for(const x of rxChangesOf(p))if(!rxNoteOn(p.id,x.date,'press'))it.push({date:x.date,f:'rx',lab:'재처방',ed:'rxc',key:x.date,txt:`💊 압력 변경 재처방 ${x.from||'?'} → ${x.to||'?'} cmH₂O${rxcPerTxt(p,x.date)}`});
   const trips=new Map(),yms=new Set(Object.keys(state.months||{}));
   if(p.rentStart)yms.add(p.rentStart.slice(0,7));
   for(const ym of [...yms].sort()){
@@ -7586,7 +7854,7 @@ function chartReadForm(){
   const sup={};f.querySelectorAll('input[data-sup]').forEach(x=>{if(x.checked){const q=f.querySelector(`input[data-supq="${x.dataset.sup}"]`);sup[x.dataset.sup]=Math.max(1,Math.round(Number(q&&q.value)||1));}});
   const by=$('#cxBy').value;
   return {date:$('#cxDate').value,by:by==='__add'?'':by.trim(),via:segv('via')||'phone',kind:segv('kind')||'con',
-    rx:{type:segv('rxt')||'press',to:($('#cxRxTo')||{}).value||'',end:($('#cxRxEnd')||{}).value||'',start:segv('rxt')==='ext'?(($('#cxRxPs')||{}).value||''):'',awS:($('#cxRxAwS')||{}).value||'',awE:($('#cxRxAwE')||{}).value||'',aw4:($('#cxRxAw4')||{}).value||'',...(segv('rxt')==='priv'?{why:($('#cxPvWhy')||{}).value||'want',remind:($('#cxPvRemind')||{}).value||''}:null)},
+    rx:{type:segv('rxt')||'press',to:($('#cxRxTo')||{}).value||'',end:($('#cxRxEnd')||{}).value||'',endAuto:($('#cxRxEnd')||{dataset:{}}).dataset.auto==='1',oS:($('#cxRxOs')||{}).value||'',oE:($('#cxRxOe')||{}).value||'',oSAuto:($('#cxRxOs')||{dataset:{}}).dataset.auto==='1',oEAuto:($('#cxRxOe')||{dataset:{}}).dataset.auto==='1',start:segv('rxt')==='ext'?(($('#cxRxPs')||{}).value||''):'',awS:($('#cxRxAwS')||{}).value||'',awE:($('#cxRxAwE')||{}).value||'',aw4:($('#cxRxAw4')||{}).value||'',...(segv('rxt')==='priv'?{why:($('#cxPvWhy')||{}).value||'want',remind:($('#cxPvRemind')||{}).value||''}:null)},
     trip:{dep:($('#cxTripDep')||{}).value||'',arr:($('#cxTripArr')||{}).value||''},
     dev:{type:segv('devt')||'swap',why:segv('devw')||'fault',sn:($('#cxDevSn')||{}).value||'',model:($('#cxDevModel')||{}).value||'',mfgYm:($('#cxDevMfg')||{}).value||'',
       symptom:($('#cxDevSym')||{}).value||'',send:($('#cxDevSend')||{}).value||'',temp:!!($('#cxDevTemp')&&$('#cxDevTemp').checked),ct:segv('devc')||'todo',ctDate:($('#cxDevCtDate')||{}).value||'',ctStart:($('#cxDevCtStart')||{}).value||''},
@@ -7760,7 +8028,7 @@ function renderChart0(){
     const chk=n.kind==='chk'?`<div class="cx-chk">${NOTE_CHECKS.map(([k,l])=>`<span class="${n.checks&&n.checks[k]?'':'no'}">${n.checks&&n.checks[k]?'✓':'·'} ${l}</span>`).join('')}</div>`:'';
     const lhAll=NOTE_LOCKK.includes(n.kind)?(state.hist||[]).filter(h=>h.nid===n.id):[],RVS=n.kind==='trip'?'↩ 해외 되돌리기':n.kind==='dev'?'↩ 고장·교체 되돌리기':'↩ 처방 되돌리기';
     const lh=lhAll.filter(h=>h.src!==RVS),lr=lhAll.filter(h=>h.src===RVS);
-    const rxl=n.kind==='rx'&&n.rx?`<div class="cx-rxl${n.reverted?' rv':''}">${esc(rxNoteLine(n.rx,n.reverted?null:p))}</div>${lh.length?`<div class="cx-hl">바뀐 정보 · ${lh.flatMap(h=>h.lines.map(histLineTxt)).map(esc).join(' · ')}${fd(new Date(n.at))!==n.date?` <span>(${fd(new Date(n.at)).slice(5)} 입력)</span>`:''}</div>`:''}${lr.length?`<div class="cx-hl rv">↩ 되돌림 ${fd(new Date(lr[0].at)).slice(5)} ${esc(lr[0].by||'')} · ${lr.flatMap(h=>h.lines.map(histLineTxt)).map(esc).join(' · ')}</div>`:''}`:'';
+    const rxl=n.kind==='rx'&&n.rx?`<div class="cx-rxl${n.reverted?' rv':''}">${esc(rxNoteLine(n.rx,n.reverted?null:p)+((!n.reverted&&n.rx.to&&n.rx.type!=='pass')?rxcPerTxt(p,(n.rx.type==='ext'&&n.rx.start)?n.rx.start:n.date):''))}</div>${lh.length?`<div class="cx-hl">바뀐 정보 · ${lh.flatMap(h=>h.lines.map(histLineTxt)).map(esc).join(' · ')}${fd(new Date(n.at))!==n.date?` <span>(${fd(new Date(n.at)).slice(5)} 입력)</span>`:''}</div>`:''}${lr.length?`<div class="cx-hl rv">↩ 되돌림 ${fd(new Date(lr[0].at)).slice(5)} ${esc(lr[0].by||'')} · ${lr.flatMap(h=>h.lines.map(histLineTxt)).map(esc).join(' · ')}</div>`:''}`:'';
     const tr=n.kind==='trip'&&n.trip?n.trip:null,M2=ym=>Number(ym.slice(5));
     const trl=tr?`<div class="cx-rxl cx-trl${n.reverted?' rv':''}">✈️ 해외 체류 ${esc(String(tr.dep||'').slice(2))} ~ ${tr.arr?esc(tr.arr.slice(2))+` · 해외 ${Math.max(0,diffDays(tr.dep,tr.arr)-1)}일`:'<span class="badge warn">입국일 모름</span>'}</div>`
       +(n.reverted?'':((tr.skip||[]).map(x=>`<div class="cx-tripw">⚠️ ${M2(x.ym)}월은 ${esc(x.why)} 월별 청구에 넣지 않음</div>`).join('')
@@ -7864,7 +8132,8 @@ function renderChart0(){
         <div class="cx-frow"><label>처방</label>${seg('rxt',[['pass','✅ 순응 통과 처방'],['press','💊 압력 변경 재처방'],['ext','📋 처방 기간 연장'],['priv','💵 개인사용 전환']],(dft.rx&&dft.rx.type)||'press')}</div>
         <div class="cx-frow hidden" id="cxRxPv"><label>개인사용</label><select id="cxPvWhy" style="width:auto"${(dft.rx&&dft.rx.why)?' data-auto="0"':''}>${Object.keys(PRIV_WHY).map(k=>`<option value="${k}" ${((dft.rx&&dft.rx.why)||'want')===k?'selected':''}>${PRIV_WHY[k]}</option>`).join('')}</select><span class="hint" style="margin:0 6px 0 10px">급여 재등록을 알릴 날</span><input type="date" id="cxPvRemind" value="${esc((dft.rx&&dft.rx.remind)||'')}" style="width:9.5rem" title="이 날부터 할 일에 '급여 재등록 안내'가 뜹니다 — 비우면 180일 뒤로 자동(순응 실패는 순응기간 다음 날부터, 그 밖은 시작일부터)"></div>
         <div class="cx-frow" id="cxRxPrRow"><label>압력</label><b id="cxRxFrom">—</b><span style="margin:0 6px">→</span><input id="cxRxTo" value="${esc((dft.rx&&dft.rx.to)||'')}" placeholder="바뀐 압력 (예: 4-7)" style="width:9rem"><span class="hint" style="margin-left:4px">cmH₂O</span></div>
-        <div class="cx-frow hidden" id="cxRxPer"><label>기간</label><b id="cxRxStart">—</b><input type="date" id="cxRxPs" class="hidden" value="${esc((dft.rx&&dft.rx.start)||'')}" style="width:9.5rem" title="처방전에 적힌 처방기간의 시작일 — 보통 처방전 날짜와 같습니다. 앞 처방이 끝난 뒤에 받은 처방전은 앞 처방 종료 다음 날로 적혀 있습니다"><span style="margin:0 6px">~</span><input type="date" id="cxRxEnd" value="${esc((dft.rx&&dft.rx.end)||'')}" style="width:9.5rem"></div>
+        <div class="cx-frow hidden" id="cxRxOld" style="flex-wrap:nowrap" title="압력을 바꾸기 전 처방전의 처방기간 — 처방전에 적힌 · 공단에 등록된 그대로. 압력을 바꿔도 줄지 않습니다(바꾼 날 전날까지의 청구에 이 기간이 적힙니다)"><label>앞 처방전</label><input type="date" id="cxRxOs" value="${esc((dft.rx&&dft.rx.oS)||'')}" style="width:8.6rem;min-width:0"${(dft.rx&&dft.rx.oSAuto)?' data-auto="1"':''}><span style="margin:0 4px">~</span><input type="date" id="cxRxOe" value="${esc((dft.rx&&dft.rx.oE)||'')}" style="width:8.6rem;min-width:0"${(dft.rx&&dft.rx.oEAuto)?' data-auto="1"':''}></div>
+        <div class="cx-frow hidden" id="cxRxPer"><label>기간</label><b id="cxRxStart">—</b><input type="date" id="cxRxPs" class="hidden" value="${esc((dft.rx&&dft.rx.start)||'')}" style="width:9.5rem" title="처방전에 적힌 처방기간의 시작일 — 보통 처방전 날짜와 같습니다. 앞 처방이 끝난 뒤에 받은 처방전은 앞 처방 종료 다음 날로 적혀 있습니다"><span style="margin:0 6px">~</span><input type="date" id="cxRxEnd" value="${esc((dft.rx&&dft.rx.end)||'')}" style="width:9.5rem"${(dft.rx&&dft.rx.endAuto)?' data-auto="1"':''}></div>
         <div class="hidden" id="cxRxAw" title="순응 통과 판정에 쓰인 연속 30일 사용기간과, 그 가운데 4시간 이상 쓴 날수 — 통과 뒤 첫 청구 때 공단 화면에 넣는 값입니다">
           <div class="cx-frow"><label style="min-width:3.9rem">30일 시작</label><input type="date" id="cxRxAwS" value="${esc((dft.rx&&dft.rx.awS!=null)?dft.rx.awS:(p.adaptWinStart||''))}" style="width:9.5rem"><span class="hint">연속 30일 사용기간</span></div>
           <div class="cx-frow"><label style="min-width:3.9rem">30일 종료</label><input type="date" id="cxRxAwE" value="${esc((dft.rx&&dft.rx.awE!=null)?dft.rx.awE:(p.adaptWinStart?(p.adaptWinEnd||addDays(p.adaptWinStart,29)):''))}" style="width:9.5rem"${(dft.rx&&dft.rx.awE!=null)||p.adaptWinEnd?'':' data-auto="1"'}><span class="hint">비우면 시작일 + 29일</span></div>
@@ -8063,9 +8332,9 @@ $('#tab-chart').addEventListener('input',e=>{
       s.value=v||prev;chartKeepDraft();});return;}
   if(t.id==='cxBy')chartUI.byPrev=t.value;
   if(t.dataset&&(t.dataset.sup||t.dataset.supq||t.id==='cxDate'))chartSupSync();
-  if(t.id==='cxRxEnd'||t.id==='cxRxPs'||t.id==='cxPvRemind'||t.id==='cxRxAwE')t.dataset.auto='';
+  if(t.id==='cxRxEnd'||t.id==='cxRxPs'||t.id==='cxPvRemind'||t.id==='cxRxAwE'||t.id==='cxRxOs'||t.id==='cxRxOe')t.dataset.auto='';
   if(t.id==='cxPvWhy')t.dataset.auto='0';
-  if(t.id==='cxDate'||t.id==='cxRxEnd'||t.id==='cxRxPs'||t.id==='cxPvWhy'||t.id==='cxRxAwS'||t.id==='cxRxAwE'||t.id==='cxRxAw4')chartRxSync();
+  if(t.id==='cxDate'||t.id==='cxRxEnd'||t.id==='cxRxPs'||t.id==='cxPvWhy'||t.id==='cxRxAwS'||t.id==='cxRxAwE'||t.id==='cxRxAw4'||t.id==='cxRxOs'||t.id==='cxRxOe')chartRxSync();
   if(t.id==='cxTripDep'||t.id==='cxTripArr')chartTripSync();
   if(t.id==='cxDate'||String(t.id||'').startsWith('cxDev'))chartDevSync();
   if(t.closest('#cxForm'))chartKeepDraft();
@@ -8078,8 +8347,15 @@ function chartRxSync(){
   const tb=box.querySelector('.cx-seg2[data-g="rxt"] button.on'),type=tb?tb.dataset.v:'press';
   $('#cxRxFrom').textContent=pressureAt(p,d)||p.pressure||'—';
   $('#cxRxStart').textContent=d;
-  const per=type==='ext'||type==='pass';
-  $('#cxRxPer').classList.toggle('hidden',!per);
+  const per=type==='ext'||type==='pass',prs=type==='press';
+  $('#cxRxPer').classList.toggle('hidden',!(per||prs));
+  /* 💊 압력 변경 재처방: 두 처방전의 처방기간을 같이 적는다(v2026.12.05.7) — 차트가 아는 값을 채워 두고(손댄 칸은 그대로), 앞 처방전 줄은 쓰던 처방전을 가르는 날짜일 때만 */
+  {const lb=$('#cxRxPer').querySelector('label'),row=$('#cxRxOld'),os=$('#cxRxOs'),oe=$('#cxRxOe'),e0=$('#cxRxEnd');
+    if(lb)lb.textContent=prs?'새 처방전':'기간';
+    const q=prs?{...p,rxChanges:[...rxChangesOf(p).filter(x=>x.date!==d),{date:d,from:'',to:'?'}]}:null,pv=q?rxcPrevOf(q,d):null,nw=q?rxcNewOf(q,d):null;
+    if(row)row.classList.toggle('hidden',!pv);
+    if(pv&&os&&oe){if(!os.value||os.dataset.auto==='1'){os.value=pv.s;os.dataset.auto='1';}if(!oe.value||oe.dataset.auto==='1'){oe.value=pv.e;oe.dataset.auto='1';}}
+    if(prs&&e0&&(!e0.value||e0.dataset.auto==='1')){e0.value=(nw&&nw.e)||(pv?pv.e:'');e0.dataset.auto='1';}}
   {const aw=$('#cxRxAw'),s=$('#cxRxAwS'),e=$('#cxRxAwE');   /* ⏱ 순응 판정 칸은 ✅ 순응 통과 처방에서만 · 종료일은 시작일 + 29일로 따라감 */
     if(aw)aw.classList.toggle('hidden',type!=='pass');
     if(s&&e&&isYmd(s.value)&&(!e.value||e.dataset.auto==='1')){e.value=addDays(s.value,29);e.dataset.auto='1';}}
@@ -8117,7 +8393,7 @@ function chartRxSync(){
       :`순응 통과 뒤에 다시 받은 <b>새 처방전</b>입니다. 위 날짜 = 처방전 날짜(발행일), 기간 = 처방전에 적힌 처방기간. <b>새 처방기간이 시작하는 날부터 그 달 청구가 처방전별로 나뉩니다.</b> 이전 기간(${esc(p.rxStart||'?')} ~ ${esc(pE0||'?')})은 처방 이력으로 남깁니다. 압력도 바뀌었으면 함께 넣으세요.`
         +(pe?`<br><span style="color:#b45309">LMTS에서 처방 종료일이 ${esc(pe.end)} → ${esc(pe.newEnd)} 로 먼저 늘어나 있습니다 — 그 새 처방전의 날짜를 넣으면 됩니다.</span>`:'')
         +((pE0&&st0>addDays(pE0,1))?`<br><span style="color:var(--red)">⚠️ 앞 처방 종료(${esc(pE0)}) 뒤 ${diffDays(addDays(pE0,1),st0)}일은 처방전이 없는 기간이 됩니다 — 공단 청구가 안 되어 그 날들은 '처방 공백' 구간(전액 본인부담)으로 따로 계산합니다. 처방기간이 끝난 뒤에 받은 처방전은 보통 시작일이 ${esc(addDays(pE0,1))}로 적혀 있습니다 — 처방전을 확인하세요.</span>`:''))
-    :`그날부터 청구서·세금계산서·현금영수증이 나뉘고, 처방 기간은 그대로입니다 (~ ${esc(p.rxEnd||'?')}). 저장 전에 바뀌는 내용을 한 번 더 보여 드립니다.`;
+    :`그날부터 청구서·세금계산서·현금영수증이 나뉩니다. <b>두 처방전에 적힌 처방기간</b>을 확인해 주세요 — 앞 처방전의 기간은 압력을 바꿔도 줄지 않고 그대로 남고(공단에 등록된 그대로), 새 처방전은 위 날짜부터입니다. 저장 전에 바뀌는 내용을 한 번 더 보여 드립니다.`;
 }
 /* 고장·교체 칸: 처리 · 사유에 맞는 줄만 보이고, 저장하면 바뀌는 내용을 미리 보여 줌 */
 function chartDevSync(){
@@ -10590,7 +10866,7 @@ window.__selftest=function(){
       if(c10.rxSplit&&V.length===2&&V[0].s==='2026-09-01'&&V[0].e==='2026-09-14'&&V[0].base===41530&&V[0].bonin===20770&&V[0].gong===20760&&!V[0].rxNew)ok10++;else console.warn('FAIL10-1',V);
       if(V[1].s==='2026-09-15'&&V[1].e==='2026-09-30'&&V[1].base===47460&&V[1].bonin===23730&&V[1].gong===23730&&V[1].rxNew&&V[1].phase==='pre'&&c10.bonin===44500&&c10.gong===44490)ok10++;else console.warn('FAIL10-2',V);
       const rp1=rxPeriodFor(pr,V[0]),rp2=rxPeriodFor(pr,V[1]);
-      if(pressureAt(pr,'2026-09-01')==='4-15'&&pressureAt(pr,'2026-09-20')==='6-12'&&rp1.e==='2026-09-14'&&rp2.s==='2026-09-15'&&rp2.e==='2026-10-08'&&rp2.changed&&rp2.changed.date==='2026-09-15')ok10++;else console.warn('FAIL10-3',rp1,rp2,pressureAt(pr,'2026-09-01'));
+      if(pressureAt(pr,'2026-09-01')==='4-15'&&pressureAt(pr,'2026-09-20')==='6-12'&&rp1.s==='2026-07-11'&&rp1.e==='2026-10-08'&&rp1.next&&rp1.next.date==='2026-09-15'&&!rp1.changed&&rp2.s==='2026-09-15'&&rp2.e==='2026-10-08'&&rp2.changed&&rp2.changed.date==='2026-09-15'&&!rp2.next)ok10++;else console.warn('FAIL10-3',rp1,rp2,pressureAt(pr,'2026-09-01'));
       /* 재처방일이 해외 체류 한가운데면 해외 구간은 나누지 않음: 9/14~16 해외 → [9/1~13][해외 9/14~16][9/17~30 재처방] */
       const c10t=calcPatientMonth(pr,'2026-09',{mask:false,trips:[{dep:'2026-09-13',arr:'2026-09-17'}]});
       if(c10t.units.length===3&&c10t.units[1].kind==='exc'&&c10t.units[1].days===3&&c10t.units[2].s==='2026-09-17'&&c10t.units[2].rxNew&&!c10t.units[0].rxNew)ok10++;else console.warn('FAIL10-4',c10t.units);
@@ -11400,8 +11676,88 @@ window.__selftest=function(){
     }catch(e){console.warn('FAIL24-x',e);}
     finally{state=saved;}
   }
+  /* 📁 순응 판정 값을 서류보관함에서 가져오기(v2026.12.05.5): 서류보관함의 답 읽기 */
+  let ok25=0;
+  try{
+    const R=awDocboxRead,E=(state,from,to,days)=>({found:true,items:[],eval:{state,from,to,days}});
+    /* 1: 없는 환자 · 앞 판(eval 칸이 없음) */
+    if(R(null).st==='nopatient'&&R({found:false,eval:{state:'ok',from:'2026-10-01',to:'2026-10-30',days:25}}).st==='nopatient'&&R({found:true,items:[]}).st==='old')ok25++;else console.warn('FAIL25-1');
+    /* 2: 셋 다 있음 */
+    const a=R(E('ok','2026-10-01','2026-10-30',25));
+    if(a.st==='ok'&&a.s==='2026-10-01'&&a.e==='2026-10-30'&&a.d4===25&&awDocboxTxt(a)==='연속 30일 2026-10-01 ~ 2026-10-30 · 4시간 이상 25일')ok25++;else console.warn('FAIL25-2',a);
+    /* 3: 일부만 */
+    const b1=R(E('part','2026-10-01','2026-10-30',null)),b2=R(E('part','','',24)),b3=R(E('part','2026-10-01','',null));
+    if(b1.st==='part'&&b1.d4===null&&b1.s==='2026-10-01'&&b2.st==='part'&&b2.d4===24&&!b2.s&&!b2.e&&awDocboxTxt(b2)==='4시간 이상 24일'&&b3.st==='part'&&b3.s==='2026-10-01'&&!b3.e)ok25++;else console.warn('FAIL25-3',b1,b2,b3);
+    /* 4: 값이 없음 — 처방전에 없음(none) · 순응후 처방전이 없음(norx · 빈 상태 · null) */
+    if(R(E('none','','',null)).st==='none'&&R(E('norx','','',null)).st==='norx'&&R(E('','','',null)).st==='norx'&&R({found:true,eval:null}).st==='norx')ok25++;else console.warn('FAIL25-4');
+    /* 5: 이상한 값은 버림 — 날 수 0 · 40 · 글자, 틀린 날짜, 앞뒤가 뒤집힌 기간 */
+    const c1=R(E('ok','2026-10-01','2026-10-30',0)),c2=R(E('ok','2026-10-01','2026-10-30',40)),c3=R(E('ok','2026-10-01','2026-10-30','x')),c4=R(E('ok','20261001','2026-13-45',25)),c5=R(E('ok','2026-10-30','2026-10-01',25));
+    if(c1.st==='part'&&c1.d4===null&&c2.d4===null&&c3.d4===null&&c4.st==='part'&&!c4.s&&!c4.e&&c4.d4===25&&c5.st==='part'&&!c5.s&&!c5.e&&c5.d4===25)ok25++;else console.warn('FAIL25-5',c1,c2,c3,c4,c5);
+  }catch(e){console.warn('FAIL25-x',e);}
+  /* ── 압력 변경 재처방: 앞 처방전의 처방기간은 줄지 않는다 · 두 처방전의 처방기간을 둘 다 남긴다 (v2026.12.05.7) ── */
+  let ok26=0;
+  {
+    const saved=state;
+    try{
+      const mk=o=>({name:'시험'+o.id,mgmtCode:'X'+o.id,rrn:'6001011000001',phone:'01000000000',docName:'가의사',docLicense:'12345',branch:'창원중부지사',device:'자동형',payMethod:'cash',model:'프리즈마 SMART',mfgYm:'2025-03',sn:'SN-'+o.id,pressure:'4-20',
+        rentStart:'2026-01-10',passDate:'2026-03-20',rxStart:'2026-06-01',rxEnd:'2026-11-30',...o});
+      state={settings:{prices,labs:{chart:true,claimx:true},users:[],rule2h:{enabled:false},claim:{sickCode:'G4730',sickName:'수면무호흡',hospCode:'38000001',hospName:'가의원',specialty:'이비인후과'},supplier:{name:'주식회사 숨길',regno:'1234567890'}},months:{},notes:[],hist:[],devices:[],devLogs:[],
+        patients:[mk({id:'A',pressure:'6-12',rxChanges:[{date:'2026-10-15',from:'4-20',to:'6-12'}]}),mk({id:'B'}),mk({id:'C'}),
+          mk({id:'D',rentStart:'2026-09-10',passDate:null,rxStart:'2026-09-10',rxEnd:'2026-12-08'}),mk({id:'F',rxRenews:[{date:'2026-11-10',end:'2027-11-09',pS:'2026-06-01',pE:'2026-11-30'}],rxStart:'2026-11-10',rxEnd:'2027-11-09',pressure:'6-12',rxChanges:[{date:'2026-11-10',from:'4-20',to:'6-12'}]}),
+          mk({id:'G',rentStart:'2026-09-10',passDate:null,rxStart:'2026-11-12',rxEnd:'2026-12-08',pressure:'6-12',rxChanges:[{date:'2026-11-12',from:'4-20',to:'6-12'}]})]};
+      const [A,B,C,D,F,G]=state.patients,T='2026-12-05',U=(q,ym)=>calcPatientMonth(q,ym,getOv(ym,q.id)).units;
+      const ap=n=>({taxApprove:'20261031'+String(n).padStart(16,'0'),taxDate:'2026-10-31',cashApprove:'Y'+String(n).padStart(8,'0'),cashDate:'2026-10-31'});
+      /* 1: 순응 후 — 앞 구간은 앞 처방전의 처방기간 그대로(6/1 ~ 11/30), 뒤 구간은 바꾼 날 ~ 원래 만료일 · 다음 달은 새 처방전 */
+      const ua=U(A,'2026-10'),a0=rxPeriodFor(A,ua[0]),a1=rxPeriodFor(A,ua[1]),a2=rxPeriodFor(A,U(A,'2026-11')[0]);
+      if(ua.length===2&&ua[0].e==='2026-10-14'&&a0.s==='2026-06-01'&&a0.e==='2026-11-30'&&a0.next&&a0.next.date==='2026-10-15'&&!a0.changed&&a1.s==='2026-10-15'&&a1.e==='2026-11-30'&&a1.changed&&!a1.next&&a2.s==='2026-10-15'&&a2.e==='2026-11-30'
+        &&rxcPrevOf(A,'2026-10-15').s==='2026-06-01'&&rxcPrevOf(A,'2026-10-15').e==='2026-11-30'&&rxcNewOf(A,'2026-10-15').s==='2026-10-15'&&/앞 처방전 26-06-01 ~ 26-11-30 그대로 · 새 처방전 26-10-15 ~ 26-11-30/.test(rxcPerTxt(A,'2026-10-15')))ok26++;else console.warn('FAIL26-1',ua,a0,a1,a2);
+      /* 2: 서류보관함에 보내는 처방기간 시작일 — 앞 구간에도(앞 처방전의 시작일) · 내보내기: 앞 줄의 처방기간 · 업체계약기간이 줄지 않음, 사용기간만 바꾼 날 전날까지 */
+      state.months['2026-10']={A:{...ap(1),seg2:ap(2)}};
+      const X=claimxBuild('2026-10'),xa=X.out.filter(x=>x.p.id==='A'),h0=docboxClaimHints(A,U(A,'2026-10')[0],'2026-10'),h1=docboxClaimHints(A,U(A,'2026-10')[1],'2026-10');
+      if(h0.rxs==='2026-06-01'&&h1.rxs==='2026-10-15'&&xa.length===2&&xa[0].v['처방기간시작']==='2026-06-01'&&xa[0].v['처방기간종료']==='2026-11-30'&&xa[0].v['업체계약기간종료']==='2026-11-30'&&xa[0].v['사용기간종료']==='2026-10-14'&&xa[0].v['처방압력']==='4-20'
+        &&xa[1].v['처방전발행일']==='2026-10-15'&&xa[1].v['처방기간시작']==='2026-10-15'&&xa[1].v['처방기간종료']==='2026-11-30'&&xa[1].v['처방압력']==='6-12'&&xa[0].warn.some(x=>/압력 변경 전 처방전/.test(x))&&!xa[1].warn.some(x=>/압력 변경 전 처방전/.test(x)))ok26++;else console.warn('FAIL26-2',h0,h1,xa.map(x=>x.v),X.hold);
+      /* 3: 청구 완료 때 줄여 보관한 옛 값(~ 10/14)은 지금 규칙으로 읽는다 · 새로 보관하는 값은 줄지 않은 것 */
+      setClaimed('2026-10',A,1,true);const sn=getOv('2026-10','A').snap||uGet(getOv('2026-10','A'),1,'snap');
+      const okNew=!!sn&&sn.rx.e==='2026-11-30';
+      if(sn)sn.rx.e='2026-10-14';
+      const uf=U(A,'2026-10')[0],sr=uf.frozen?snapRxOf(A,uf):{},Xc=claimxBuild('2026-10',{withClaimed:true}).out.filter(x=>x.p.id==='A');
+      if(okNew&&uf.frozen&&sr.e==='2026-11-30'&&sr.fixed==='2026-10-14'&&Xc.length===2&&Xc[0].v['처방기간종료']==='2026-11-30')ok26++;else console.warn('FAIL26-3',sn,uf,sr,Xc.map(x=>x.v));
+      setClaimed('2026-10',A,1,false);state.months['2026-10']={};
+      /* 4: 적을 때 앞 처방전의 종료일을 그 줄에 남긴다 → 그 뒤에 처방 종료일 칸을 고쳐도 앞 처방전의 기간은 그대로, 새 처방전만 따라간다 */
+      const pb=rxPlan(B,{date:'2026-10-15',rx:{type:'press',to:'6-12'}});if(!pb.err)rxApply(B,pb.ops);
+      const rb=(B.rxChanges||[])[0]||{},okB=!pb.err&&rb.pE==='2026-11-30'&&!rb.pS&&B.rxEnd==='2026-11-30'&&pb.lines.some(x=>/앞 처방전\(압력 변경 전\)의 처방기간 2026-06-01 ~ 2026-11-30 은 그대로 남습니다/.test(x))&&pb.lines.some(x=>/새 처방전\(압력 변경\)의 처방기간: 2026-10-15 ~ 2026-11-30/.test(x));
+      B.rxEnd='2027-04-14';const ub=U(B,'2026-10'),b0=rxPeriodFor(B,ub[0]),b1=rxPeriodFor(B,ub[1]);
+      if(okB&&b0.s==='2026-06-01'&&b0.e==='2026-11-30'&&b1.s==='2026-10-15'&&b1.e==='2027-04-14')ok26++;else console.warn('FAIL26-4',pb,rb,b0,b1);
+      /* 5: 창에 두 처방전의 처방기간을 적는다 — 앞 처방전(시작 · 종료) · 새 처방전의 종료일(다르면 처방 종료일 칸이 그 값으로) · 틀린 값은 막음 · 되돌리면 종료일도 원래대로 */
+      const fc=x=>({date:'2026-10-15',rx:{type:'press',to:'6-12',...x}});
+      const e1=rxPlan(C,fc({oE:'2026-10-10'})),e2=rxPlan(C,fc({end:'2026-10-01'})),e3=rxPlan(C,fc({oS:'2026-10-20'}));
+      const pc=rxPlan(C,fc({oS:'2026-06-02',oE:'2026-11-29',end:'2027-04-14'}));if(!pc.err)rxApply(C,pc.ops);
+      const rc=(C.rxChanges||[])[0]||{},uc=U(C,'2026-10'),c0=rxPeriodFor(C,uc[0]),c1=rxPeriodFor(C,uc[1]);
+      const rv=rxRevertPlan(C,{date:'2026-10-15',rx:{...pc.rx,prev:{pressure:'4-20',rxEnd:'2026-11-30'}}});if(!rv.err)rxRevertApply(C,rv.ops);
+      if(!!e1.err&&!!e2.err&&!!e3.err&&!pc.err&&rc.pS==='2026-06-02'&&rc.pE==='2026-11-29'&&!rc.end&&pc.ops.rxEndNew==='2027-04-14'&&c0.s==='2026-06-02'&&c0.e==='2026-11-29'&&c1.s==='2026-10-15'&&c1.e==='2027-04-14'&&pc.rx.end==='2027-04-14'&&pc.rx.oE==='2026-11-29'
+        &&!rv.err&&!C.rxChanges&&C.rxEnd==='2026-11-30'&&C.pressure==='4-20')ok26++;else console.warn('FAIL26-5',e1,e2,e3,pc,rc,c0,c1,rv,C);
+      /* 6: 순응기간 중 — 압력을 바꾼 날짜를 묻는 창의 값(환자 관리 표 · 수정 창): 새 처방전의 종료일을 다르게 적으면 그 줄에 남고(end) 앞 처방전은 그대로 */
+      const pd0=pressRowPlan(D,[],D.rentStart,'2026-11-12','6-12',T),pd1=pressRowPlan(D,[],D.rentStart,'2026-11-12','6-12',T,{nE:'2026-12-20'});
+      if(!pd1.err)rxApply(D,{rxc:pd1.row,pressure:'6-12',rxEndNew:pd1.rxEndNew});
+      const ud=U(D,'2026-11'),d0=rxPeriodFor(D,ud[0]),d1=rxPeriodFor(D,ud[1]||ud[0]);
+      if(!pd0.err&&pd0.per.pv.s==='2026-09-10'&&pd0.per.pv.e==='2026-12-08'&&pd0.per.base==='2026-12-08'&&pd0.row.pE==='2026-12-08'&&!pd0.row.end&&!pd0.rxEndNew
+        &&!pd1.err&&pd1.row.pE==='2026-12-08'&&pd1.row.end==='2026-12-20'&&pd1.rxEndNew==='2026-12-20'&&D.rxEnd==='2026-12-20'&&ud.length===2&&d0.s==='2026-09-10'&&d0.e==='2026-12-08'&&d1.s==='2026-11-12'&&d1.e==='2026-12-20')ok26++;else console.warn('FAIL26-6',pd0,pd1,d0,d1,D);
+      /* 7: 새 처방기간 첫날의 압력 변경(처방 기간 연장 + 압력 · 미리 받은 처방전)은 앞 처방전을 줄이지 않는다 · 처방 시작일 칸이 재처방일로 옮겨 적혀 있어도 앞 구간은 계약 때의 처방전 */
+      const uf2=U(F,'2026-11'),f0=rxPeriodFor(F,uf2[0]),f1=rxPeriodFor(F,uf2[1]||uf2[0]),ug=U(G,'2026-11'),g0=rxPeriodFor(G,ug[0]),g1=rxPeriodFor(G,ug[1]||ug[0]);
+      if(uf2.length===2&&f0.s==='2026-06-01'&&f0.e==='2026-11-30'&&!f0.next&&f1.s==='2026-11-10'&&f1.e==='2027-11-09'&&rxcPrevOf(F,'2026-11-10')===null
+        &&ug.length===2&&g0.s==='2026-09-10'&&g0.e==='2026-12-08'&&g0.next&&g1.s==='2026-11-12'&&g1.e==='2026-12-08')ok26++;else console.warn('FAIL26-7',uf2,f0,f1,ug,g0,g1);
+      /* 8: 고치기 — 앞 처방전의 처방기간을 고치고(금액 · 구간은 그대로) · 처방 기간 고치기는 남겨 둔 같은 종료일을 같이 고친다 */
+      const pA=autoPlanRxc(A,'2026-10-15',{date:'2026-10-15',from:'4-20',to:'6-12',pS:'2026-06-01',pE:'2026-11-30'},T),pA2=autoPlanRxc(A,'2026-10-15',{date:'2026-10-15',from:'4-20',to:'6-12',pS:'2026-06-03',pE:'2026-11-28'},T);
+      if(!pA2.err&&pA2.apply)pA2.apply();
+      const a0b=rxPeriodFor(A,U(A,'2026-10')[0]);
+      const B2=mk({id:'B2',rxChanges:[{date:'2026-10-15',from:'4-20',to:'6-12',pE:'2026-11-30'}]}),pr2=autoPlanRxPer(B2,{start:'2026-06-01',end:'2026-12-05'});if(!pr2.err&&pr2.apply)pr2.apply();
+      if(pA.same&&!pA2.err&&a0b.s==='2026-06-03'&&a0b.e==='2026-11-28'&&U(A,'2026-10').length===2&&!!autoPlanRxc(A,'2026-10-15',{date:'2026-10-15',from:'4-20',to:'6-12',pS:'2026-06-03',pE:'2026-10-01'},T).err
+        &&!pr2.err&&B2.rxEnd==='2026-12-05'&&B2.rxChanges[0].pE==='2026-12-05'&&pr2.lines.some(x=>/앞 처방전의 종료일도 같이/.test(x)))ok26++;else console.warn('FAIL26-8',pA,pA2,a0b,pr2,B2);
+    }catch(e){console.warn('FAIL26-x',e);}
+    finally{state=saved;}
+  }
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 문자 ${ok15}/13`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/5 · 압력 변경 처방기간 ${ok26}/8 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };
