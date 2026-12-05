@@ -877,7 +877,6 @@
       <div class="setrow"><label>마스크 본인(건강보험 20%)</label><input type="number" id="set_p_maskBonin"></div>
       <div class="setrow"><label>마스크 품목명</label><input id="set_maskItem"></div>
       <div class="setrow"><label>마스크 규격</label><input id="set_maskSpec"></div>
-      <div class="setrow"><label title="표준계약서의 계약기간(처음 계약일부터) — 끝나기 60일 전부터 환자 차트의 할 일에 알리고, 순응 후 · 기기 교체로 다시 쓰는 계약서의 종료일을 서류 앱에 채웁니다. 0 이면 이 기능을 쓰지 않습니다">표준계약서 계약기간(년 · 0 = 안 씀)</label><input type="number" id="set_contractYears" min="0" max="20"></div>
     </div>
     <div class="card">
       <h2>급여 규정 <small>순응 후 월평균 사용시간 (고시 2024.1.1 시행)</small></h2>
@@ -986,7 +985,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.18';
+const APP_VERSION='2026.12.05.19';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -1502,7 +1501,9 @@ function ensureDefaults(){
     s.rxStartMigrated=true;
   }
   for(const k of['maskItem','maskSpec','cashIdSrc','autolock'])if(s[k]===undefined)s[k]=d[k];
-  if(s.contractYears===undefined)s.contractYears=/숨길/.test(String((s.supplier&&s.supplier.name)||''))?5:0;   /* 📄 표준계약서 계약기간 알림 — 숨길만 처음부터 5년, 그 밖은 꺼 둠(v2026.12.05.17) */
+  /* 📄 표준계약서 계약기간(년) — v2026.12.05.19 에서 끔: '5년'은 사용자의 착오였다(2026-12-05 밤 "표준계약서 5년이라고 안건 내 실수야 보통 양압기처방전기간이랑 같이 간데").
+     v2026.12.05.17 · .18 이 업체명에 '숨길'이 든 곳에 저절로 넣은 5(와 그 사이 설정에서 넣은 값)를 한 번 0 으로 되돌린다. 설정 화면의 칸도 없앴다 — 년수로 세는 계약기간 기능은 이제 켤 길이 없다 */
+  if(!s.ctYearsOff19){s.contractYears=0;s.ctYearsOff19=true;}
   s.labs={...d.labs,...(s.labs||{})};
   s.users=Array.isArray(s.users)?s.users:[];
   state.months=state.months||{};state.patients=state.patients||[];
@@ -3042,6 +3043,11 @@ function maskAsk(p,ym){
     $('#mkBack').onclick=e=>{if(e.target.id==='mkBack')done(false);};
   });
 }
+/* ⚠ v2026.12.05.19 — **이 묶음은 꺼져 있다.** 사용자가 바로잡음(2026-12-05 밤): "표준계약서 5년이라고 안건 내 실수야 보통 양압기처방전기간이랑 같이 간데".
+   표준계약서의 계약기간 = 양압기 처방전의 처방기간(공단 화면의 업체계약기간 · 서류 앱이 채우는 종료일 · 자동입력 엑셀이 모두 본래 그렇게 돈다). 년수로 세던 것(.14 ~ .18)은 틀린 전제였다.
+   contractYears 는 늘 0(ensureDefaults 가 한 번 되돌림 · 설정 칸 없음) → ctYears()=0 → ctNow=null · ctRenewIn=null: 알림 · 지난 기록 줄 · 계약기간 창 · 서류 앱에 보내는 종료일 · '새 계약서' 표시와 판단값이 모두 없다.
+   그 사이 적어 둔 p.ctRenews · p.ctEnd 는 지우지 않고 둔다(쓰이지 않는다). 처방전을 갱신할 때 계약서를 새로 쓰고 내는지는 사용자에게 물어 둠 — 답에 따라 이 묶음을 걷어 내거나 갱신에 맞춰 다시 쓴다.
+   아래는 .14 ~ .18 의 설명 그대로다. */
 /* ═══ 📄 표준계약서의 계약기간 — 끝나서 새로 쓴 계약서 (v2026.12.05.14 — 사용자 2026-12-05 "처방전 갱신이나 압력변경인 경우는 표준 계약서를 안냄.
    계약기간 끝날때 되서 새로 쓰는경우에는 표준 계약서 다시 내야 하고" · 계약기간은 "5년 써요")
    표준계약서를 공단에 내는 때: 계약한 달 · 순응 통과 뒤 첫 청구(순응 후 새로 쓴 것) · 기기 교체로 다시 쓴 때 · **계약기간이 끝나 새로 쓴 때**. 처방전 갱신 · 압력 변경에는 내지 않는다.
@@ -3064,7 +3070,7 @@ function ctNow(p){
   return {start,end,src:last?'renew':'first'};
 }
 /* 그 구간에 '계약기간이 끝나 새로 쓴 계약서'의 계약 날짜가 드는가 — 그 청구에 계약서를 낸다 */
-const ctRenewIn=(p,s,e)=>ctRenewsOf(p).find(x=>s&&e&&x.date>=s&&x.date<=e)||null;
+const ctRenewIn=(p,s,e)=>ctYears()?(ctRenewsOf(p).find(x=>s&&e&&x.date>=s&&x.date<=e)||null):null;   /* 꺼져 있으면(v2026.12.05.19 부터 늘) 없다 */
 /* 적는 창 — 지금 계약서의 계약기간을 보고, 새로 쓴 계약서를 적거나 지운다. 바뀌었으면 true */
 function ctDialog(p0){
   return dlgQueue((finish,mark)=>{
@@ -3075,7 +3081,7 @@ function ctDialog(p0){
       const cn=ctNow(p),rn=ctRenewsOf(p),left=cn?diffDays(today,cn.end):null;
       $('#dlgHost').innerHTML=`<div class="modalBack" id="ctBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:600px;max-width:96vw">
         <h3>📄 표준계약서 — ${esc(p.name)}${p.mgmtCode?` <span class="hint" style="font-weight:400">${esc(p.mgmtCode)}</span>`:''}</h3>
-        ${!cn?`<div class="hint" style="line-height:1.7">${ctYears()?'계약시작일이 없거나 어림값이라 계약기간을 셀 수 없습니다 — 먼저 환자 정보의 계약시작일을 확인해 주세요.':'표준계약서 계약기간을 쓰지 않도록 되어 있습니다 — ⚙️ 설정 › 표준계약서 계약기간(년)에 년수를 넣으면 켜집니다.'}</div>`
+        ${!cn?`<div class="hint" style="line-height:1.7">${ctYears()?'계약시작일이 없거나 어림값이라 계약기간을 셀 수 없습니다 — 먼저 환자 정보의 계약시작일을 확인해 주세요.':'표준계약서의 계약기간은 양압기 처방전의 처방기간을 따릅니다 — 따로 적을 것이 없습니다.'}</div>`
         :`<div class="hint" style="margin-bottom:10px;line-height:1.7">표준계약서를 공단에 내는 때: 계약한 달 · 순응 통과 뒤 첫 청구 · 기기 교체로 다시 쓴 때 · <b>계약기간이 끝나 새로 쓴 때</b>.<br>처방전 갱신 · 압력 변경에는 내지 않습니다. 새로 쓴 날을 적으면 <b>그 달 청구에 계약서를 내라고 서류보관함에 알립니다.</b></div>
         <div style="padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;line-height:1.8;font-size:.86rem">
           <b>지금 계약기간</b> — <b>${esc(cn.start)} ~ ${esc(cn.end)}</b> <span class="hint">(${cn.src==='first'?'처음 계약일부터':'계약기간이 끝나 새로 쓴 날부터'} ${ctYears()}년)</span>
@@ -6544,7 +6550,7 @@ const SETMAP=[['set_regno','supplier.regno'],['set_bizname','supplier.name'],['s
   ['set_email','supplier.email'],
   ['set_p_manual','prices.수동형'],['set_p_auto','prices.자동형'],['set_p_bipap','prices.이중형'],
   ['set_p_maskBase','prices.maskBase'],['set_p_maskBonin','prices.maskBonin'],
-  ['set_maskItem','maskItem'],['set_maskSpec','maskSpec'],['set_autolock','autolock'],['set_contractYears','contractYears'],
+  ['set_maskItem','maskItem'],['set_maskSpec','maskSpec'],['set_autolock','autolock'],
   ['set_c_sick','claim.sickCode'],['set_c_sickName','claim.sickName'],
   ['set_c_hospCode','claim.hospCode'],['set_c_hospName','claim.hospName'],
   ['set_c_specNo','claim.specNo'],['set_c_spec','claim.specialty'],['set_c_pressure','claim.pressure'],
@@ -6836,7 +6842,7 @@ function docsPayload(p,opt){
   if(post){
     const rs=opt.rxDate||((p.rxStart&&p.passDate&&p.rxStart>=p.passDate)?p.rxStart:(p.passDate||p.rxStart||''));
     d.contractStart=rs;
-    {const cn=ctNow(p);if(cn&&rs&&cn.end>rs)d.contractEnd=cn.end;}   /* 순응 후 새로 쓰는 표준계약서의 종료일 = 기존 계약서의 종료일 그대로(v2026.12.05.16 — 사용자 "종료일은 기존 계약서랑 보통 같이가"). 처방기간은 따로 */
+    {const cn=ctNow(p);if(cn&&rs&&cn.end>rs)d.contractEnd=cn.end;}   /* v2026.12.05.19 부터 늘 건너뜀(ctNow=null) — 순응 후 계약서의 종료일은 서류 앱이 처방기간의 끝으로 채운다(본래 방식 · 사용자 "양압기처방전기간이랑 같이 간데"). .16 ~ .18 은 처음 계약일 + 5년을 보냈다(틀린 전제) */
     if(!opt.rxDate&&p.rxEnd&&rs&&p.rxEnd>rs)d.rxEnd=p.rxEnd;
     d.awStart=p.adaptWinStart||'';d.awEnd=p.adaptWinEnd||'';d.awDays=p.adaptDays4h!=null?String(p.adaptDays4h):'';
   }else{
@@ -6861,7 +6867,7 @@ function docsPayload(p,opt){
     const rx=rxPeriodFor(p,{phase:post?'post':'pre'});
     d.contractStart=opt.swap.ctStart||opt.swap.date||fd(new Date());d.docDate=opt.swap.ctDate||opt.swap.ctStart||opt.swap.date||fd(new Date());
     if(rx.s)d.rxStart=rx.s;if(rx.e&&rx.e>=d.contractStart){d.rxEnd=rx.e;d.contractEnd=rx.e;}
-    {const cn=ctNow(p);if(cn&&cn.end>=d.contractStart)d.contractEnd=cn.end;}   /* 계약서의 종료일은 기존 계약서 그대로(v2026.12.05.16) — 계약기간을 셀 수 없으면 전처럼 처방기간의 끝 */
+    {const cn=ctNow(p);if(cn&&cn.end>=d.contractStart)d.contractEnd=cn.end;}   /* v2026.12.05.19 부터 늘 건너뜀(ctNow=null) — 다시 쓰는 계약서의 종료일 = 처방기간의 끝(윗줄 · 본래 방식) */
     if(opt.swap.sn)d.sn=opt.swap.sn;
     d.__pages=[6];
   }
@@ -12300,11 +12306,20 @@ window.__selftest=function(){
       state.settings.contractYears=0;const off0=ctNow(A)===null&&ctYears()===0;delete state.settings.contractYears;const offU=ctNow(A)===null;
       state.settings.contractYears=5;
       if(a3==='2024-08-19'&&offX&&off0&&offU&&ctYears()===5&&ctNow(A).end==='2026-08-19')ok31++;else console.warn('FAIL31-4',a3,offX,off0,offU);
+      /* 5: v2026.12.05.19 — 5년은 착오였다: ensureDefaults 가 저장된 5 를 한 번 0 으로 되돌리고(다시 부르면 그대로) · 꺼지면 새로 쓴 계약서를 적어 둔 환자(B)도 ct=0 · cts 없음 · '새 계약서' 없음
+            · 순응 후 서류에 종료일을 보내지 않음(서류 앱이 처방기간의 끝으로 채움) · 기기 교체로 다시 쓰는 계약서의 종료일 = 처방기간의 끝 · 설정 화면에 칸이 없음 */
+      {const s5=state.settings;delete s5.ctYearsOff19;s5.contractYears=5;s5.supplier={name:'주식회사 숨길'};ensureDefaults();
+        const r1=state.settings.contractYears===0&&state.settings.ctYearsOff19===true&&ctYears()===0;
+        ensureDefaults();const r2=state.settings.contractYears===0;
+        const hB=H(B,'2026-11'),pN=docsPayload(N,{phase:'post',rxDate:'2026-12-20'}),pS=docsPayload(A,{phase:'post',swap:{date:'2026-11-12',sn:'SN-X'}}),rxA=rxPeriodFor(A,{phase:'post'});
+        if(r1&&r2&&ctNow(A)===null&&ctRenewIn(B,'2026-11-01','2026-11-30')===null&&hB.ct==='0'&&!hB.cts&&td(A).length===0&&!chartAutoItems(B).some(x=>x.ed==='ctr')
+          &&pN.contractEnd===undefined&&rxA.e&&pS.contractEnd===rxA.e&&!document.getElementById('set_contractYears')&&!SETMAP.some(x=>x[1]==='contractYears'))ok31++;
+        else console.warn('FAIL31-5',r1,r2,ctNow(A),hB,pN.contractEnd,pS.contractEnd,rxA);}
     }catch(e){console.warn('FAIL31-x',e);}
     finally{state=saved;}
   }
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/7 · 압력 변경 처방기간 ${ok26}/8 · 서류함 평균시간 ${ok27}/5 · 잠긴 달 평균시간 ${ok28}/5 · 통과 첫 청구 계약서 ${ok29}/2 · 마스크 종류 ${ok30}/5 · 계약기간 ${ok31}/4 · 문자 ${ok15}/13`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/7 · 압력 변경 처방기간 ${ok26}/8 · 서류함 평균시간 ${ok27}/5 · 잠긴 달 평균시간 ${ok28}/5 · 통과 첫 청구 계약서 ${ok29}/2 · 마스크 종류 ${ok30}/5 · 계약기간 ${ok31}/5 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };
