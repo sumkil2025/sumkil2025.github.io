@@ -973,7 +973,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.4';
+const APP_VERSION='2026.12.05.5';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -6947,6 +6947,103 @@ function awAskOn(p,passDate,today){
   if(['IN','MC'].includes(insOf(p).code))return false;
   return diffDays(passDate,today)<=100;
 }
+/* ═══ 📁 순응 판정 값을 서류보관함에서 가져오기 (v2026.12.05.5 — 사용자 2026-12-05 "네": "차트의 순응 판정 값 창에 서류보관함이 읽은 값을 미리 채워 드릴까요")
+   서류보관함 0.4.6 부터 순응후 처방전의 「순응도 평가」 칸(연이은 30일 사용기간 · 4시간 이상 사용일수)을 읽어 두고,
+   GET /api/chart/claimset?…&kind=pass 의 답에 eval:{state,from,to,days} 로 실어 준다(값과 상태만 — 이름 · 서류 번호 없음).
+   · 창의 칸이 모두 비어 있으면 그 값을 **채워만 둔다** — 저장은 사람이 처방전과 맞는지 보고 단추를 눌러야 된다(서류보관함은 인쇄된 글자만 읽는다).
+   · 칸에 이미 값이 있으면 덮어쓰지 않고 같은지 · 다른지만 알린다([서류보관함 값으로 바꾸기]).
+   · 실험실 '서류함'을 켠 곳에서만. 크롬이 연결을 아직 묻지 않았거나 막아 둔 곳에서는 저절로 두드리지 않고 단추를 보여 준다(허락 창이 불쑥 뜨지 않게).
+   · 앞 판의 서류보관함 · 꺼져 있을 때 · 없는 환자는 한 줄로 알리고 지금처럼 손으로 넣는다. 차트가 보내는 것은 번호 둘(차트번호 · 내부 번호)과 달뿐이다. */
+/* 서류보관함의 답 → {st,s,e,d4}.  st: ok 셋 다 있음 · part 일부만 · none 처방전에 값이 없음 · norx 순응후 처방전이 없음 · nopatient 없는 환자 · old 앞 판(이 칸을 모름) */
+function awDocboxRead(b){
+  if(!b||!b.found)return {st:'nopatient'};
+  if(b.eval===undefined)return {st:'old'};
+  const ev=b.eval||{},n=Number(ev.days),day=x=>isYmd(x)&&fd(pd(x))===x;   /* 달력에 있는 날짜만(13월 · 45일은 버린다) */
+  let s=day(ev.from)?ev.from:'',e=day(ev.to)?ev.to:'';
+  const d4=(ev.days!=null&&ev.days!==''&&Number.isInteger(n)&&n>=1&&n<=31)?n:null;
+  if(s&&e&&e<s){s='';e='';}   /* 앞뒤가 뒤집힌 기간은 쓰지 않는다 */
+  if(!s&&!e&&d4==null)return {st:ev.state==='none'?'none':'norx'};
+  return {st:(s&&e&&d4!=null)?'ok':'part',s,e,d4};
+}
+/* 묻기. force 는 사람이 단추를 눌렀을 때(크롬이 허락을 물어도 된다). st 가 더 있다: off 실험실 꺼짐 · ask 크롬이 아직 안 물었거나 막아 둠 · down 못 이음 */
+async function awDocboxGet(p,passDate,force){
+  if(!labOn('docbox')||!p||!p.id)return {st:'off'};
+  const ym=isYmd(passDate)?passDate.slice(0,7):fd(new Date()).slice(0,7);
+  let timer=null;
+  try{
+    if(!force&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){const perm=await docboxPermission();if(perm==='denied'||perm==='prompt')return {st:'ask'};}
+    const ac=(typeof AbortController==='function')?new AbortController():null;
+    if(ac)timer=setTimeout(()=>{try{ac.abort();}catch(e){}},8000);
+    const r=await fetch(`${DOCBOX}/api/chart/claimset?c=${encodeURIComponent(p.mgmtCode||'')}&i=${encodeURIComponent(p.id)}&kind=pass&month=${ym}`,{cache:'no-store',...(ac?{signal:ac.signal}:null)});
+    if(!r.ok)return {st:'down'};
+    return awDocboxRead(await r.json());
+  }catch(e){return {st:'down'};}
+  finally{clearTimeout(timer);}
+}
+const awDocboxTxt=v=>[(v.s||v.e)?`연속 30일 ${v.s||'?'} ~ ${v.e||'?'}`:'',v.d4!=null?`4시간 이상 ${v.d4}일`:''].filter(Boolean).join(' · ');
+/* 창의 세 칸(o.s · o.e · o.d)과 알림 줄(o.box)에 붙인다. o.sync 는 그 창의 경고 다시 그리기, o.okName 은 저장 단추의 이름 */
+function awDocboxWire(p,passDate,o){
+  const box=o.box;if(!box)return;
+  if(!labOn('docbox')||!p||!p.id){box.style.display='none';return;}
+  let last=null,filled=false,busy=false;
+  const ym=isYmd(passDate)?passDate.slice(0,7):fd(new Date()).slice(0,7);
+  const alive=()=>document.body.contains(box);
+  const cur=()=>({s:o.s.value||'',e:(o.e.dataset.auto==='1'&&!o.s.value)?'':(o.e.value||''),d:String(o.d.value==null?'':o.d.value).trim()});
+  const blank=c=>!c.s&&!c.e&&c.d==='';
+  const same=(c,v)=>(!v.s||c.s===v.s)&&(!v.e||c.e===v.e)&&(v.d4==null||c.d===String(v.d4));
+  const tint=(el,on)=>{el.style.background=on?'#eff6ff':'';};
+  const fill=(v,over)=>{
+    if(v.s&&(over||!o.s.value)){o.s.value=v.s;tint(o.s,true);}
+    if(v.e&&(over||!o.e.value||o.e.dataset.auto==='1')){o.e.value=v.e;o.e.dataset.auto='';tint(o.e,true);}
+    if(v.d4!=null&&(over||String(o.d.value||'')==='')){o.d.value=v.d4;tint(o.d,true);}
+    filled=true;try{o.sync();}catch(e){}
+  };
+  const B=(a,t,title)=>`<button type="button" class="btn sm" data-dbx="${a}"${title?` title="${esc(title)}"`:''} style="margin-left:6px">${t}</button>`;
+  const again=B('get','다시 찾기','서류보관함에 처방전을 넣었거나 값을 적었으면 다시 찾습니다');
+  const view=B('open','처방전 보기','서류보관함에서 이 환자의 순응 통과 청구에 낼 서류를 엽니다 — 처방전을 열어 값을 견줘 볼 수 있습니다');
+  const paint=()=>{
+    if(!alive())return;
+    if(busy){box.innerHTML='<span class="hint">📁 서류보관함에서 처방전의 값을 찾는 중…</span>';return;}
+    const r=last;if(!r){box.innerHTML='';return;}
+    const c=cur(),lack=r.st==='part'?[(!r.s||!r.e)?'연속 30일 사용기간':'',r.d4==null?'4시간 이상 사용일수':''].filter(Boolean).join(' · '):'';
+    const tail=lack?`<br><span style="color:#b45309">서류보관함이 읽지 못한 칸(${lack})은 처방전을 보고 넣어 주세요.</span>`:'';
+    let h='';
+    if(r.st==='ok'||r.st==='part'){
+      const t=esc(awDocboxTxt(r));
+      if(blank(c))h=`📁 서류보관함이 처방전에서 읽어 둔 값: <b>${t}</b>${B('use','이 값으로 채우기')}${view}${tail}`;
+      else if(same(c,r))h=filled
+        ?`<span style="color:#1d4ed8">📁 서류보관함이 순응후 처방전에서 읽은 값을 채웠습니다 — <b>${t}</b></span>${view}<br>`
+          +(lack?`<b>처방전과 맞는지 보고</b>, <span style="color:#b45309">서류보관함이 읽지 못한 칸(${lack})은 처방전을 보고 넣은 뒤</span> [${esc(o.okName||'저장')}]을 눌러 주세요.`
+                :`<b>처방전과 맞는지 보고</b> [${esc(o.okName||'저장')}]을 눌러 주세요(서류보관함은 인쇄된 글자만 읽습니다).`)
+        :`<span style="color:var(--green)">📁 서류보관함이 처방전에서 읽은 값과 같습니다 ✓</span> <span class="hint">${t}</span>${view}${tail}`;
+      else h=`<span style="color:#b45309">⚠️ 서류보관함이 처방전에서 읽은 값은 <b>${t}</b> 입니다 — 지금 칸의 값과 다릅니다.</span>${B('use','서류보관함 값으로 바꾸기')}${view}<br><span class="hint">어느 쪽이 맞는지 처방전을 보고 정해 주세요.</span>${tail}`;
+    }
+    else if(r.st==='none')h=`<span class="hint">📁 서류보관함의 순응후 처방전에 이 값이 없습니다(적혀 있지 않거나, 손으로 쓴 글씨라 읽지 못한 것) — 처방전을 보고 넣어 주세요.</span>${view}${again}`;
+    else if(r.st==='norx')h=`<span class="hint">📁 서류보관함에 순응후 처방전이 아직 없습니다 — 처방전을 넣으면 여기에 값이 채워집니다.</span>${again}`;
+    else if(r.st==='nopatient')h='<span class="hint">📁 서류보관함에 아직 없는 환자입니다 — 값은 처방전을 보고 넣어 주세요.</span>';
+    else if(r.st==='old')h='<span class="hint">📁 이 PC의 서류보관함은 앞 판이라 처방전의 값을 가져오지 못합니다(0.4.6 부터) — 값은 처방전을 보고 넣어 주세요.</span>';
+    else if(r.st==='ask')h=`<span class="hint">📁 서류보관함이 순응후 처방전에서 읽어 둔 값이 있으면 가져옵니다.</span>${B('get','📁 서류보관함에서 가져오기','크롬이 "이 기기의 프로그램에 연결"을 물으면 [허용]을 눌러 주세요')}`;
+    else if(r.st==='down')h=`<span class="hint">📁 서류보관함에 연결하지 못했습니다 — 켜져 있는지 봐 주세요. 값은 처방전을 보고 넣어도 됩니다.</span>${again}`;
+    box.innerHTML=h;
+  };
+  const go=async force=>{
+    if(busy)return;busy=true;paint();
+    let r;try{r=await awDocboxGet(p,passDate,force);}catch(e){r={st:'down'};}
+    busy=false;if(!alive())return;
+    last=r;
+    if((r.st==='ok'||r.st==='part')&&blank(cur()))fill(r,false);   /* 칸이 모두 비었을 때만 채운다 — 넣던 값은 건드리지 않는다 */
+    paint();
+  };
+  box.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-dbx]');if(!b)return;
+    const a=b.dataset.dbx;
+    if(a==='get')go(true);
+    else if(a==='use'&&last&&(last.st==='ok'||last.st==='part')){fill(last,true);paint();}
+    else if(a==='open'){try{openDocbox(p,{kind:'pass',month:ym});}catch(e){}}
+  });
+  for(const el of [o.s,o.e,o.d])el.addEventListener('input',()=>{tint(el,false);if(el===o.s&&o.e.dataset.auto==='1')tint(o.e,false);paint();});
+  go(false);
+}
 /* 순응통과일을 적는 세 곳(📋 환자 차트의 ✅ 순응 통과 처방 · ✏️ 환자 수정 창 · 👥 환자 관리 표)에서 값이 비었을 때 저장 전에 띄우는 창
    → {s,e,d4}(넣음) · null(그만두기 = 저장하지 않고 돌아감).
    v2026.12.05.3 부터 건너뛸 수 없다(사용자 2026-12-05 "[지금은 모름] 단추를 없애 값 없이는 저장 못 하게" → "네") — awAskOn 에 드는 환자는 값을 넣어야 순응통과일이 저장된다.
@@ -6961,6 +7058,7 @@ function awAsk(p,passDate,cur){
         <b>이 값을 넣어야 순응통과일이 저장됩니다.</b></div>
       <div class="cx-frow"><label style="min-width:5.4rem">연속 30일</label><input type="date" id="awqS" value="${esc(s0)}" style="width:9.5rem"><span style="margin:0 2px">~</span><input type="date" id="awqE" value="${esc(e0)}" style="width:9.5rem" title="비우면 시작일 + 29일"></div>
       <div class="cx-frow"><label style="min-width:5.4rem">4시간 이상</label><input type="number" id="awq4" min="0" max="30" value="${esc(d0)}" placeholder="예: 24" style="width:5rem"><span class="hint">일</span></div>
+      <div id="awqDbx" style="font-size:.82rem;line-height:1.7;margin-top:6px"></div>
       <div id="awqMsg" style="min-height:1.4rem;font-size:.82rem;line-height:1.6;margin-top:4px"></div>
       <div class="actions" style="flex-wrap:wrap;row-gap:6px"><button class="btn" id="awqCancel" title="저장하지 않고 돌아갑니다">그만두기</button><button class="btn primary" id="awqOk">넣고 계속</button></div></div></div>`;
     const done=v=>{$('#dlgHost').innerHTML='';finish(v);};
@@ -6980,6 +7078,7 @@ function awAsk(p,passDate,cur){
     $('#awqBack').onclick=e=>{if(e.target.id==='awqBack')done(null);};
     dE.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#awqOk').click();}});
     sync();
+    awDocboxWire(p,passDate,{box:$('#awqDbx'),s:sE,e:eE,d:dE,sync,okName:'넣고 계속'});   /* 📁 서류보관함이 처방전에서 읽어 둔 값(v2026.12.05.5) */
     setTimeout(()=>{const el=s0?dE:sE;if(el)el.focus();},50);
   });
 }
@@ -6993,6 +7092,7 @@ function awDialog(p){
         순응 통과용 사용 보고서나 LMTS 순응중 관리 화면(통과시작일 · 통과종료일 · 4시간사용일)에서 봅니다.${p.passDate?` 순응통과일 ${esc(p.passDate)}.`:''}</div>
       <div class="cx-frow"><label style="min-width:5.4rem">연속 30일</label><input type="date" id="awS" value="${esc(cur.s)}" style="width:9.5rem"><span style="margin:0 2px">~</span><input type="date" id="awE" value="${esc(cur.e)}" style="width:9.5rem" title="비우면 시작일 + 29일"></div>
       <div class="cx-frow"><label style="min-width:5.4rem">4시간 이상</label><input type="number" id="aw4" min="0" max="30" value="${cur.d4==null?'':cur.d4}" placeholder="예: 24" style="width:5rem"><span class="hint">일</span></div>
+      <div id="awDbx" style="font-size:.82rem;line-height:1.7;margin-top:6px"></div>
       <div id="awMsg" style="min-height:1.4rem;font-size:.82rem;line-height:1.6;margin-top:4px"></div>
       <div class="actions"><button class="btn" id="awCancel">그만두기</button><button class="btn primary" id="awSave">저장</button></div></div></div>`;
     const done=v=>{$('#dlgHost').innerHTML='';finish(v);};
@@ -7015,6 +7115,7 @@ function awDialog(p){
     $('#awCancel').onclick=()=>done(false);
     $('#awBack').onclick=e=>{if(e.target.id==='awBack')done(false);};
     sync();setTimeout(()=>{try{(cur.s?dE:sE).focus();}catch(e){}},0);
+    awDocboxWire(p,p.passDate||'',{box:$('#awDbx'),s:sE,e:eE,d:dE,sync,okName:'저장'});   /* 📁 서류보관함이 처방전에서 읽어 둔 값(v2026.12.05.5) */
   });
 }
 function rxPlan(p,f){
@@ -11400,8 +11501,26 @@ window.__selftest=function(){
     }catch(e){console.warn('FAIL24-x',e);}
     finally{state=saved;}
   }
+  /* 📁 순응 판정 값을 서류보관함에서 가져오기(v2026.12.05.5): 서류보관함의 답 읽기 */
+  let ok25=0;
+  try{
+    const R=awDocboxRead,E=(state,from,to,days)=>({found:true,items:[],eval:{state,from,to,days}});
+    /* 1: 없는 환자 · 앞 판(eval 칸이 없음) */
+    if(R(null).st==='nopatient'&&R({found:false,eval:{state:'ok',from:'2026-10-01',to:'2026-10-30',days:25}}).st==='nopatient'&&R({found:true,items:[]}).st==='old')ok25++;else console.warn('FAIL25-1');
+    /* 2: 셋 다 있음 */
+    const a=R(E('ok','2026-10-01','2026-10-30',25));
+    if(a.st==='ok'&&a.s==='2026-10-01'&&a.e==='2026-10-30'&&a.d4===25&&awDocboxTxt(a)==='연속 30일 2026-10-01 ~ 2026-10-30 · 4시간 이상 25일')ok25++;else console.warn('FAIL25-2',a);
+    /* 3: 일부만 */
+    const b1=R(E('part','2026-10-01','2026-10-30',null)),b2=R(E('part','','',24)),b3=R(E('part','2026-10-01','',null));
+    if(b1.st==='part'&&b1.d4===null&&b1.s==='2026-10-01'&&b2.st==='part'&&b2.d4===24&&!b2.s&&!b2.e&&awDocboxTxt(b2)==='4시간 이상 24일'&&b3.st==='part'&&b3.s==='2026-10-01'&&!b3.e)ok25++;else console.warn('FAIL25-3',b1,b2,b3);
+    /* 4: 값이 없음 — 처방전에 없음(none) · 순응후 처방전이 없음(norx · 빈 상태 · null) */
+    if(R(E('none','','',null)).st==='none'&&R(E('norx','','',null)).st==='norx'&&R(E('','','',null)).st==='norx'&&R({found:true,eval:null}).st==='norx')ok25++;else console.warn('FAIL25-4');
+    /* 5: 이상한 값은 버림 — 날 수 0 · 40 · 글자, 틀린 날짜, 앞뒤가 뒤집힌 기간 */
+    const c1=R(E('ok','2026-10-01','2026-10-30',0)),c2=R(E('ok','2026-10-01','2026-10-30',40)),c3=R(E('ok','2026-10-01','2026-10-30','x')),c4=R(E('ok','20261001','2026-13-45',25)),c5=R(E('ok','2026-10-30','2026-10-01',25));
+    if(c1.st==='part'&&c1.d4===null&&c2.d4===null&&c3.d4===null&&c4.st==='part'&&!c4.s&&!c4.e&&c4.d4===25&&c5.st==='part'&&!c5.s&&!c5.e&&c5.d4===25)ok25++;else console.warn('FAIL25-5',c1,c2,c3,c4,c5);
+  }catch(e){console.warn('FAIL25-x',e);}
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 문자 ${ok15}/13`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/5 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };
