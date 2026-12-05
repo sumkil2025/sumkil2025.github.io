@@ -468,6 +468,10 @@
   .cx-supbox .q{width:3.2rem;padding:1px 4px;font-size:.78rem}
   .cx-supbox .mb{display:block;line-height:1.5;margin:4px 0 0;padding-top:5px;border-top:1px dashed #e2d9fb;font-weight:500;color:#4a3a7a}
   .cx-supbox .mb.off{opacity:.45;pointer-events:none}
+  .cx-supbox .mkrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 0;padding-top:6px;border-top:1px dashed #e2d9fb}
+  .cx-supbox .mkrow b{color:#4a3a7a;font-size:.78rem}
+  .cx-supbox .mkrow input{padding:2px 6px;font-size:.8rem}
+  .cx-supbox .mkrow .hint{flex-basis:100%;line-height:1.5}
   .cx-sup{margin-top:2px;font-size:.8rem;color:#5b34c4;font-weight:700}
   .cx-supl{display:inline-block;margin:0 12px 4px 0;font-size:.8rem}.cx-supl small{color:var(--muted)}
   .cx-memo{cursor:pointer}.cx-memo:hover{background:#fff3df}.cx-memo .ed{font-weight:600;color:#c48a3a;margin-left:4px;opacity:0}.cx-memo:hover .ed{opacity:1}
@@ -873,6 +877,7 @@
       <div class="setrow"><label>마스크 본인(건강보험 20%)</label><input type="number" id="set_p_maskBonin"></div>
       <div class="setrow"><label>마스크 품목명</label><input id="set_maskItem"></div>
       <div class="setrow"><label>마스크 규격</label><input id="set_maskSpec"></div>
+      <div class="setrow"><label title="표준계약서의 계약기간(처음 계약일부터) — 끝나기 60일 전부터 환자 차트의 할 일에 알리고, 순응 후 · 기기 교체로 다시 쓰는 계약서의 종료일을 서류 앱에 채웁니다. 0 이면 이 기능을 쓰지 않습니다">표준계약서 계약기간(년 · 0 = 안 씀)</label><input type="number" id="set_contractYears" min="0" max="20"></div>
     </div>
     <div class="card">
       <h2>급여 규정 <small>순응 후 월평균 사용시간 (고시 2024.1.1 시행)</small></h2>
@@ -981,7 +986,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.12';
+const APP_VERSION='2026.12.05.17';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -1497,6 +1502,7 @@ function ensureDefaults(){
     s.rxStartMigrated=true;
   }
   for(const k of['maskItem','maskSpec','cashIdSrc','autolock'])if(s[k]===undefined)s[k]=d[k];
+  if(s.contractYears===undefined)s.contractYears=/숨길/.test(String((s.supplier&&s.supplier.name)||''))?5:0;   /* 📄 표준계약서 계약기간 알림 — 숨길만 처음부터 5년, 그 밖은 꺼 둠(v2026.12.05.17) */
   s.labs={...d.labs,...(s.labs||{})};
   s.users=Array.isArray(s.users)?s.users:[];
   state.months=state.months||{};state.patients=state.patients||[];
@@ -1900,6 +1906,7 @@ function todoOf(r){
   if(c.dayWarn)need.push('구간 일수 초과');
   {const td=fd(new Date());if(privDue(p,td))need.push(privDueTxt(p,td));}
   if(p.rxChangePending)need.push(`압력 변경 감지(${p.rxChangePending.from||'?'}→${p.rxChangePending.to||'?'}) — 재처방일 입력`);
+  if(c.mask&&!maskOf(p,ov).kind&&!['IN','MC'].includes(insOf(p).code)&&!c.units.every(u=>u.kind==='exc'||uGet(ov,u.k,'claimed')))miss.push('마스크 종류 (공단 화면의 소모품구분 — 코형 · 콧구멍형 · 안면형 · 마스크 옆 단추로 고름)');
   if(isNoName(p))miss.push('성명 (LMTS 고객정보에 이름 없음 — 환자 관리에서 입력)');
   {const px=proxyState(p);
     if(px.k==='expired')need.push(`청구 위임 만료(${px.e}) — 새 위임장`);
@@ -2011,6 +2018,11 @@ function renderMonth(){
     /* ✅ 순응 통과 뒤 첫 청구 표시(v2026.12.05.12 — 사용자 "순응후첫통과 환자들 우리 표시되는거 맞지?"): 두 줄 보기는 아래 줄의 맨 앞, 한 줄 보기는 이름 옆 */
     const passU=c.units.find(x=>x.kind!=='exc'&&docboxClaimKind(p,x)==='pass');
     const passB=passU?`<span class="badge b20" title="순응 통과 뒤 첫 청구${multi?` — 구간${passU.k}(${passU.s.slice(5)}~${passU.e.slice(5)})`:''}: 낼 서류가 다릅니다 — 순응 후 처방전 · 순응 후 새로 쓴 표준계약서 · 순응 통과용 사용 보고서 · 이 달 사용 보고서">✅ 통과 첫 청구</span>`:'';
+    /* 😷 마스크 종류 단추(v2026.12.05.13): 정한 종류 · 어림한 종류(?) · 없음 — 누르면 고르는 창 */
+    const mkI=c.mask?maskOf(p,ov):null;
+    const maskChip=!mkI?'':`<button class="badge tgl" data-act="maskKind" data-id="${p.id}" style="background:${mkI.kind?'#eef2ff':mkI.guess?'#fff3e0':'#fdecea'};color:${mkI.kind?'var(--navy)':mkI.guess?'#b45309':'var(--red)'};white-space:nowrap" title="${mkI.kind?`마스크 종류(공단 화면의 소모품구분): ${maskKindFull(mkI.kind)}${mkI.prod?' · '+esc(mkI.prod):''}${mkI.size?' · '+esc(mkI.size):''} — 누르면 고칩니다`:mkI.guess?`'${esc(mkI.prod)}'에서 어림한 값입니다 — 눌러서 확인하면 청구 값으로 나갑니다`:'마스크 종류를 아직 고르지 않았습니다 — 공단 화면의 소모품구분에 넣는 값(코형 · 콧구멍형 · 안면형)'}">${mkI.kind?maskKindKo(mkI.kind):mkI.guess?maskKindKo(mkI.guess)+'?':'종류?'}</button>`;
+    const ctrM=ctRenewIn(p,c.s,c.e);   /* 📄 이 달에 계약기간이 끝나 새로 쓴 계약서가 있다 */
+    const ctrB=ctrM?`<span class="badge b20" title="계약기간이 끝나 표준계약서를 새로 쓴 달(계약 날짜 ${ctrM.date}) — 이 달 청구에 새로 쓴 계약서도 냅니다">📄 새 계약서</span>`:'';
     const pdbx=st=>labOn('docbox')?`<button class="badge tgl noprint pdbx" data-act="docbox" data-id="${p.id}"${st?` style="${st}"`:''} title="서류보관함에서 이 환자(${esc(p.name)}) 열기 — 스캔한 서류를 보고 넣습니다">📁</button>`:'';
     const avgCell=`${c.avgMin!=null?`<b style="color:var(--muted)">평균사용</b> ${hm(c.avgMin)} · `:''}
       ${c.selfFull
@@ -2049,13 +2061,13 @@ function renderMonth(){
        이름 칸에 두면 그 칸이 가장 넓은 줄만큼 넓어져 표가 화면을 넘고(1440 폭에서 1px — 가로 스크롤), 아래 줄의 글 앞에 두면 긴 메모가 한 줄 더 넘어간다.
        겹쳐 놓은 것(position:absolute)은 표의 폭 · 줄 높이 · 줄바꿈을 정하는 데 끼지 않는다. 한 줄 보기는 원래 옆으로 넘겨 보는 표라 이름 옆에 둔다. 실험실의 서류함 연동을 켠 곳에서만 */
     const line2=two?`<tr class="sub${multi?' split':''}"><td class="pdbxc">${pdbx('')}</td><td colspan="10" class="hint" style="white-space:normal;line-height:1.9">
-        ${passB?passB+' · ':''}${avgCell} ·
+        ${passB?passB+' · ':''}${ctrB?ctrB+' · ':''}${avgCell} ·
         <b style="color:var(--muted)">주민</b> ${esc(fmtRRN(p.rrn))||'—'} ·
         <b style="color:var(--muted)">연락처</b> ${esc(fmtPhone(p.phone))||'—'} ·
         <b style="color:var(--muted)">S/N</b> ${snCell} ·
         <button class="badge tgl ${cardEff?'card':'cash'}" data-act="togglePay" data-id="${p.id}" title="클릭하면 이 달만 현금영수증↔카드 전환">${cardEff?'카드':'현금'}${ov.payMethod&&ov.payMethod!==p.payMethod?' *':''}</button> ·
         <b style="color:var(--muted)">지사</b> ${esc(p.branch||'—')}${p.branchFax?` <span style="color:var(--navy)">📠${esc(p.branchFax)}</span>`:''}
-        ${c.mask?` · <b style="color:var(--muted)">마스크</b> 본인 ${won(mBp)}/공단 ${won(maskGong)}`:''}
+        ${c.mask?` · <b style="color:var(--muted)">마스크</b> ${maskChip} 본인 ${won(mBp)}/공단 ${won(maskGong)}`:''}
         ${cardEff?' · <span style="color:var(--amber)">현금영수증 발행 제외</span>':''}
         ${(!multi&&ov.cashApprove)?` · <span style="color:var(--green)">현금승인 ${esc(ov.cashApprove)}</span>`:''}
         ${(!multi&&ov.taxApprove)?` · <span style="color:var(--green)">세금승인 ${esc(ov.taxApprove)}</span>`:''}
@@ -2077,7 +2089,7 @@ function renderMonth(){
       <td style="text-align:center"><input type="checkbox" ${ov.taxPaid?'checked':''} data-f="taxPaid" data-id="${p.id}" title="공단부담금 입금확인"></td>`;
     return `<tr${multi?' class="split"':''}>
       <td>${i+1}</td>
-      <td><b class="pnm"${labOn('chart')?` data-chart="${p.id}" title="📋 환자 차트 열기"`:''}>${esc(p.name)}</b>${two?'':pdbx('')}${(two||!passB)?'':' '+passB}${p.rxChangePending?` <span class="badge warn" title="LMTS 고객정보의 설정압력이 ${esc(p.rxChangePending.from||'')} → ${esc(p.rxChangePending.to||'')}로 바뀌었습니다. 압력 변경 처방전이 나온 날짜를 [환자 관리 → 수정 → 재처방 이력]에 넣으면 그날부터 청구가 분리됩니다">압력변경?</span>`:''}${insOf(p).code!=='IB'?` <span class="badge warn" title="보험자격 ${insOf(p).n} — 본인부담 순응중 ${Math.round(insOf(p).pre*100)}% · 순응후 ${Math.round(insOf(p).post*100)}% · 마스크 ${Math.round(insOf(p).mask*100)}%">${insOf(p).n}</span>`:''}${p.rentStart>=mS?' <span class="badge cash" style="background:#e9f9f1;color:var(--green)">신규</span>':''}${c.selfFull?' <span class="badge warn" title="순응 후 월평균 사용시간 2시간 미만 — 요양비 미지급(전액 본인부담)">100%</span>':''}${multi?` <span class="badge split" title="${[c.cut?'순응 단계':'',c.units.some(u=>u.kind==='exc')?'해외 체류':'',c.rxSplit?'재처방(압력 변경)':''].filter(Boolean).join('·')||'순응중·순응후'}로 구간이 나뉘어 청구서·세금계산서·현금영수증을 ${c.units.length}건으로 분리 발행${c.units.some(u=>u.kind==='exc')?' (해외 구간은 현금영수증만)':''}">${c.units.length}건</span>`:''}</td>
+      <td><b class="pnm"${labOn('chart')?` data-chart="${p.id}" title="📋 환자 차트 열기"`:''}>${esc(p.name)}</b>${two?'':pdbx('')}${(two||!passB)?'':' '+passB}${(two||!ctrB)?'':' '+ctrB}${p.rxChangePending?` <span class="badge warn" title="LMTS 고객정보의 설정압력이 ${esc(p.rxChangePending.from||'')} → ${esc(p.rxChangePending.to||'')}로 바뀌었습니다. 압력 변경 처방전이 나온 날짜를 [환자 관리 → 수정 → 재처방 이력]에 넣으면 그날부터 청구가 분리됩니다">압력변경?</span>`:''}${insOf(p).code!=='IB'?` <span class="badge warn" title="보험자격 ${insOf(p).n} — 본인부담 순응중 ${Math.round(insOf(p).pre*100)}% · 순응후 ${Math.round(insOf(p).post*100)}% · 마스크 ${Math.round(insOf(p).mask*100)}%">${insOf(p).n}</span>`:''}${p.rentStart>=mS?' <span class="badge cash" style="background:#e9f9f1;color:var(--green)">신규</span>':''}${c.selfFull?' <span class="badge warn" title="순응 후 월평균 사용시간 2시간 미만 — 요양비 미지급(전액 본인부담)">100%</span>':''}${multi?` <span class="badge split" title="${[c.cut?'순응 단계':'',c.units.some(u=>u.kind==='exc')?'해외 체류':'',c.rxSplit?'재처방(압력 변경)':''].filter(Boolean).join('·')||'순응중·순응후'}로 구간이 나뉘어 청구서·세금계산서·현금영수증을 ${c.units.length}건으로 분리 발행${c.units.some(u=>u.kind==='exc')?' (해외 구간은 현금영수증만)':''}">${c.units.length}건</span>`:''}</td>
       ${two?'':`<td>${esc(fmtRRN(p.rrn))}</td>
       <td>${esc(fmtPhone(p.phone))}</td>
       <td>${snCell}</td>`}
@@ -2087,7 +2099,7 @@ function renderMonth(){
         title="${hasTrips(ov)?ov.trips.filter(t=>t.dep&&t.arr).map(t=>`${t.dep}~${t.arr}`).join(', '):'클릭하여 출국·입국심사일 입력'}"
         style="min-width:44px;padding:5px 8px"${docLock?' disabled':''}>${c.abroad?`✈${c.abroad}`:'✈'}</button></td>
       <td style="text-align:center"><input type="checkbox" ${c.mask?'checked':''} data-f="mask" data-id="${p.id}"${docLock?' disabled':''}>${yearMaskDup?' <span class="badge warn" title="같은 해에 마스크가 2회 이상 체크되어 있습니다">연1회!</span>':''}
-        ${(c.mask&&!two&&!multi)?`<div class="hint" style="white-space:nowrap;line-height:1.35">본인 ${won(mBp)}<br>공단 ${won(maskGong)}</div>`:''}${maskSegSel}</td>
+        ${(c.mask&&!two&&!multi)?`<div class="hint" style="white-space:nowrap;line-height:1.35">본인 ${won(mBp)}<br>공단 ${won(maskGong)}</div>`:''}${(c.mask&&!two)?`<div style="margin-top:2px">${maskChip}</div>`:''}${maskSegSel}</td>
       ${amtCells}
       <td class="num" title="기준금액 합계 (임대${c.abAmt?'+해외':''}${c.mask?'+마스크':''})"><span class="money"${multi?' style="opacity:.55"':''}>${won(c.total)}</span></td>
       ${two?'':`<td class="hint" style="white-space:nowrap">${avgCell}</td>
@@ -2168,6 +2180,8 @@ $('#monthTable').addEventListener('click',e=>{
   if(pc){goChart(pc.dataset.chart);return;}
   const ep=e.target.closest('button[data-act="editPat"]');
   if(ep){openPatModal(ep.dataset.id);return;}
+  const mkb=e.target.closest('button[data-act="maskKind"]');   /* 😷 마스크 종류 — 고르는 창 */
+  if(mkb){const q=state.patients.find(x=>x.id===mkb.dataset.id);if(q)maskAsk(q,curYM()).then(ok=>{if(ok&&state)renderMonth();});return;}
   const pb=e.target.closest('button[data-act="docbox"]');   /* 이름 옆 📁 — 서류보관함에서 이 환자 열기(환자 관리 표의 📁 와 같다) */
   if(pb){const q=state.patients.find(x=>x.id===pb.dataset.id);if(q)openDocbox(q);return;}
   const cb=e.target.closest('button[data-act="claim"]');
@@ -2482,7 +2496,7 @@ function docboxClaimKind(p,u){
    bp   이중형이면: 앞서 이중형으로 청구 완료한 다른 처방전이 있으면 re(재처방), 없으면 new(첫 이중형 처방 · 기기 변경으로 본다) · 이중형이 아니면 0 */
 /* (2026-11-24 더함 — 서류보관함 0.4.2 부터 쓴다. 앞 판은 모르는 값을 버린다)
    dv   이 청구에 낼 계약서가 기기 교체로 다시 쓴 것이면 그 기기를 바꾼 날(yyyy-mm-dd), 아니면 0 — 서류보관함이 '기기변경' 단계의 그 계약서를 고른다
-   cts  그 계약서의 계약 날짜(계약기간 시작일 — 따로 적지 않았으면 바꾼 날). dv 가 있을 때만
+   cts  그 계약서의 계약 날짜(계약기간 시작일 — 따로 적지 않았으면 바꾼 날). dv 가 있을 때 + (v2026.12.05.15) 계약기간이 끝나 새로 쓴 계약서의 계약 날짜(dv 는 0)
    rxs  이 청구가 쓰는 처방전의 처방기간 시작일 — 처방전이 바뀌는 환자(순응 후 새 처방전 · 압력 변경 재처방)일 때만: 한 달이 처방전별로 나뉘므로 어느 처방전인지 날짜로 알린다
         (v2026.12.05.7: 압력 변경 재처방의 앞 구간에도 앞 처방전의 시작일을 보낸다 — 전에는 뒤 구간에만 보냈다) */
 function docboxClaimHints(p,u,ym){
@@ -2505,8 +2519,11 @@ function docboxClaimHints(p,u,ym){
     const dvs=devCtIn(p,u),dvc=dvs.length?dvs[dvs.length-1]:null;
     /* 순응 통과 뒤 첫 청구(pass)에도 계약서를 낸다(v2026.12.05.12 — 사용자 2026-12-05 "순응후 첫달에는 표준계약서 새로 쓴것도 넣어야 된다고 알고 있거든"):
        순응 후 처방전을 받으면서 표준계약서를 새로 쓴다(서류 앱의 '순응 후 처방전·표준계약서'). 서류보관함은 이 청구에 단계가 '순응후'인 계약서를 고른다(처음 계약서로는 채우지 않는다) */
-    out.ct=((p.rentStart&&u.s&&u.e&&p.rentStart>=u.s&&p.rentStart<=u.e)||dvs.length||docboxClaimKind(p,u)==='pass')?'1':'0';
+    out.ct=((p.rentStart&&u.s&&u.e&&p.rentStart>=u.s&&p.rentStart<=u.e)||dvs.length||docboxClaimKind(p,u)==='pass'||!!ctRenewIn(p,u.s,u.e))?'1':'0';   /* + 계약기간이 끝나 새로 쓴 계약서의 계약 날짜가 든 구간(v2026.12.05.14) */
     if(dvc){out.dv=dvc.date;out.cts=(devCtOf(dvc)||{}).start||dvc.date;}
+    /* 계약기간이 끝나 새로 쓴 계약서: 그 계약 날짜를 cts 로 알린다(v2026.12.05.15 — 서류보관함 0.4.9 부터 dv=0 과 함께 받는다 · 앞 판은 버린다).
+       안 알리면 새 계약서를 아직 안 넣었을 때 옛 순응후 계약서가 '준비됨'으로 채워질 수 있다(서류보관함 세션이 확인). 순응 통과 건에는 보내지 않는다 — 통과일과 계약 날짜가 다른 옛 서류가 빠짐으로 뜨지 않게 */
+    else{const cr=ctRenewIn(p,u.s,u.e);if(cr)out.cts=cr.date;}
     if(rx.s&&(rxRenewsOf(p).length||rx.changed||rx.next||(u.frozen&&u.snap&&u.snap.rx&&rxChangesOf(p).length)))out.rxs=rx.s;   /* rx.next(v2026.12.05.7): 압력 변경 전 처방전으로 내는 구간도 — 안 보내면 서류보관함이 새 처방전(늦은 것)을 고른다 */
     out.pay=(ov.payMethod||p.payMethod)==='card'?'card':'cash';
     const device=(u.frozen&&u.snap&&u.snap.pat&&u.snap.pat.device)||p.device;
@@ -2734,6 +2751,8 @@ function openClaimView(pid,k){
     :rxL.changed?`<div class="cvaux" style="color:var(--navy)">💊 <b>압력 변경 처방전</b>(${dot(rxL.changed.date)} · ${esc(rxL.changed.from||'?')} → ${esc(rxL.changed.to||'?')})으로 내는 청구입니다 — 그 전날까지의 사용분은 앞 처방전으로, 앞 처방전의 처방기간 그대로 따로 청구합니다.</div>`:'';
   /* ✅ 순응 통과 뒤 첫 청구(v2026.12.05.12): 낼 서류가 다르다 — 순응 후 처방전 · 새로 쓴 표준계약서 · 순응 통과용 사용 보고서 · 이 달 사용 보고서 */
   const passNote=docboxClaimKind(p,u)==='pass'?`<div class="cvaux" style="color:var(--green)">✅ <b>순응 통과 뒤 첫 청구</b>입니다 — 낼 서류가 다른 달과 다릅니다: 순응 후 처방전 · <b>순응 후 새로 쓴 표준계약서</b> · 순응 통과용 사용 보고서(연속 30일) · 이 달 사용 보고서. 공단 화면에 연속 30일 사용기간과 4시간 이상 사용일수도 넣습니다.</div>`:'';
+  const ctrHere=ctRenewIn(p,u.s,u.e);   /* 📄 계약기간이 끝나 새로 쓴 계약서의 계약 날짜가 이 구간에 든다 → 계약서도 낸다 */
+  const ctrNote=ctrHere?`<div class="cvaux" style="color:var(--navy)">📄 <b>표준계약서를 새로 쓴 달</b>입니다(계약 날짜 ${dot(ctrHere.date)} — 계약기간 만료) — 이 청구에 <b>새로 쓴 표준계약서</b>도 냅니다.</div>`:'';
   const rxOut=!u.frozen&&!rxp.pend&&rxS&&rxE&&(u.s<rxS||u.e>rxE);
   /* 업체계약기간: 처방기간과 같다 — 기기 교체로 표준계약서를 다시 썼으면 그 바꾼 날부터(사용자 2026-11-23). 청구 완료 구간은 당시 값 */
   const ctS=(u.frozen&&u.snap)?(u.snap.ctS||rxS):(devCtStartFor(p,u,rxS,rxE)||rxS);
@@ -2797,7 +2816,7 @@ function openClaimView(pid,k){
       ${(!post&&PP.rentStartEst&&!PP.adaptStart)?`<div class="cvaux" style="color:var(--red)">⚠️ 계약시작일이 <b>추정값</b>(월청구자료의 청구 시작일)입니다 — 공단 화면의 처방기간·업체계약기간은 실제 날짜로 입력하고, LMTS 고객정보 파일을 넣거나 환자 정보에서 계약시작일을 확인해 주세요.</div>`:''}
       ${(post&&PP.passDateEst)?`<div class="cvaux" style="color:var(--red)">⚠️ 순응통과일·처방시작일이 <b>추정값</b>(월청구자료에 통과일이 없어 그 달 1일로 가정)입니다 — 공단 화면의 처방전발행일·처방기간은 실제 처방전 날짜로 입력하고, [환자 관리] 순응통과일에 재처방일을 넣어 주세요. ${esc(rxStartHints(PP))}</div>`:''}
       ${rxStale?`<div class="cvaux" style="color:var(--red)">⚠️ 처방종료일(${dot(p.rxEnd)})이 재처방 시작일보다 앞입니다 — 고객정보 가져오기(처방종료일 자동 갱신) 또는 환자 관리에서 처방종료일을 갱신하세요</div>`:''}
-      ${passNote}${rxcNote}
+      ${passNote}${ctrNote}${rxcNote}
       ${rnFirst?`<div class="cvaux" style="color:var(--navy)">📋 <b>새 처방전의 첫 청구</b>입니다 (처방기간 ${dot(rxS)} ~ ${dot(rxE)}${rxIssue!==rxS?` · 발행 ${dot(rxIssue)}`:''}) — 공단 화면에서 새 처방전을 등록하고, 처방전과 직전 처방기간의 사용 기록을 첨부합니다. 앞 처방전(${dot(rxp.renew.pS)} ~ ${dot(rxp.renew.pE)})의 사용분은 따로 청구합니다.</div>`:''}
       ${(!u.frozen&&rxp.pend)?`<div class="cvaux noprint" style="color:var(--red)">⚠️ <b>새 처방전의 날짜를 모릅니다</b> — LMTS 고객정보에서 처방 종료일만 ${dot((rxPendOf(p)||{}).end)} → ${dot(p.rxEnd)} 로 늘었습니다. 위 처방전발행일 · 처방기간은 실제 처방전과 다를 수 있으니, 📋 환자 차트 › 💊 처방 › <b>📋 처방 기간 연장</b>에 새 처방전 날짜를 적어 주세요(그날에서 청구가 나뉩니다). <button class="btn sm" data-act="rxPendFix" title="새 처방전을 받은 것이 아니라 LMTS의 처방 종료일을 고친 것뿐이면 누르세요 — 이 알림을 끄고 처방기간을 지금 값 그대로 씁니다">새 처방전 아님 (종료일만 고친 것)</button></div>`:''}
       ${rnInside.length?`<div class="cvaux" style="color:var(--red)">⚠️ 이 청구 기간 안(${rnInside.map(x=>dot(x.date)).join(', ')})에 <b>새 처방전</b>이 시작했는데 이 달은 나누지 않았습니다(적을 때 이미 승인번호 · 청구완료가 있던 달). 위 값은 앞 처방전 기준입니다 — 공단에는 처방전별로 나눠 내야 하니 이미 낸 내용을 확인하세요.</div>`:''}
@@ -2823,8 +2842,8 @@ function openClaimView(pid,k){
       ${item('회수일','')}${item('제조년월',dot(PP.mfgYm))}${blank}
     </div>
     <div class="cvsec">소모품구입정보</div>
-    ${u.mask?`<div class="tblwrap"><table class="grid cvtbl"><thead><tr><th>구분</th><th>제품</th><th>소모품</th><th class="num">세트/개</th><th class="num">구입금액</th><th class="num">산정기준</th><th class="num">본인부담</th><th class="num">실부담</th><th class="num">공단부담</th></tr></thead>
-      <tbody><tr><td>기본</td><td>${chip(ov.maskItem||p.maskType||'',ov.maskItem||p.maskType||null)}</td><td>${chip('기본(마스크)','기본(마스크)')}</td><td class="num">${chip('1',1)}</td><td class="num">${chip(won(pr.maskBase),pr.maskBase)}</td><td class="num">${chip(won(pr.maskBase),pr.maskBase)}</td><td class="num">${chip(won(u.maskBonin),u.maskBonin)}</td><td class="num">—</td><td class="num">${chip(won(u.maskGong),u.maskGong)}</td></tr></tbody></table></div>`
+    ${u.mask?`<div class="tblwrap"><table class="grid cvtbl"><thead><tr><th>구분</th><th>제품</th><th>소모품구분</th><th class="num">세트/개</th><th class="num">구입금액</th><th class="num">산정기준</th><th class="num">본인부담</th><th class="num">실부담</th><th class="num">공단부담</th></tr></thead>
+      <tbody><tr><td>기본</td><td>${chip(maskOf(p,ov).prod,maskOf(p,ov).prod||null)}</td><td>${maskOf(p,ov).kind?chip(maskKindFull(maskOf(p,ov).kind),maskKindFull(maskOf(p,ov).kind)):`<span class="cvv empty" style="color:var(--red)">${maskOf(p,ov).guess?maskKindKo(maskOf(p,ov).guess)+'? (확인 전)':'고르지 않음'}</span>`}${u.frozen?'':` <button class="btn sm" id="cvMaskKind" title="마스크 종류(코형 · 콧구멍형 · 안면형) · 제품 이름 · 규격">${maskOf(p,ov).kind?'고치기':'고르기'}</button>`}</td><td class="num">${chip('1',1)}</td><td class="num">${chip(won(pr.maskBase),pr.maskBase)}</td><td class="num">${chip(won(pr.maskBase),pr.maskBase)}</td><td class="num">${chip(won(u.maskBonin),u.maskBonin)}</td><td class="num">—</td><td class="num">${chip(won(u.maskGong),u.maskGong)}</td></tr></tbody></table></div>`
       :`<div class="cvempty">${multi&&c.mask?'이 구간 소모품 청구 없음 (다른 구간 문서에 포함)':'이 달 소모품 청구 없음'}</div>`}
     ${(p.maskType||p.maskDate||ov.maskSpec)?`<div class="cvaux"><b>마스크 정보(LMTS)</b>${p.maskType?`<span class="cvai"><span class="cvl">종류</span>${chip(p.maskType,p.maskType)}</span>`:''}${p.maskDate?`<span class="cvai"><span class="cvl">구매일</span>${chip(dot(p.maskDate),dot(p.maskDate))}</span>`:''}${ov.maskSpec?`<span class="cvai"><span class="cvl">규격</span>${chip(ov.maskSpec,ov.maskSpec)}</span>`:''}</div>`:''}
     <div class="cvsec">국세청자료</div>
@@ -2891,6 +2910,7 @@ function openClaimView(pid,k){
   {const ai=$('#cvAvgIn');if(ai)ai.onchange=()=>{const v=ai.value.trim();const mm=v===''?null:parseHM(v);if(v!==''&&mm==null){ai.classList.add('bad');return;}
     {const ck=avgEditCheck(ym,p,mm);if(!ck.ok){showMsg('⏱ 평균 사용시간',ck.msg);ai.value=c.avgSrc==='manual'?hmColon(c.avgMin):'';return;}}   /* 승인번호가 있는 달: 금액이 그대로면 고친다(v2026.12.05.9) */
     setOv(ym,p.id,{avgMinManual:mm==null?null:String(mm)});renderMonth();openClaimView(pid,k);};}
+  {const mb=$('#cvMaskKind');if(mb)mb.onclick=()=>maskAsk(p,ym).then(ok=>{if(ok&&state){renderMonth();openClaimView(pid,k);}});}   /* 😷 소모품구분 고르기 */
   $('#cvClose').onclick=()=>$('#modalHost').innerHTML='';
   if($('#cvDocbox')){const dk=docboxClaimKind(p,u),dh=docboxClaimHints(p,u,ym);$('#cvDocbox').onclick=()=>openDocbox(p,{kind:dk,month:ym,hints:dh});docboxClaimState(p,dk,ym,dh);}
   /* 이전/다음 청구 건 — 월별 표 순서(구간 포함)로 이동, 창을 닫지 않아도 됨 */
@@ -2960,6 +2980,146 @@ function rxcRowHtml(x,p){
     <button type="button" class="btn sm" data-rxc="del" title="이 줄 삭제">✕</button></div>`;
 }
 function esc2(v){return v?esc(v):'';}
+/* ═══ 😷 마스크 종류 — 공단 청구 화면의 '소모품구분' (v2026.12.05.13 — 사용자 2026-12-05 "소모품에서 마스크가 중요하고(자동청구관련) 마스크 종류도 넣을 수 있게" + 공단 화면 사진:
+   소모품구분 = [선택] · 코형 마스크(Nasal) · 콧구멍형 마스크(Pillow) · 안면형 마스크(Facial)) — 요양비 지급청구서(양압기)의 소모품(마스크) 종류 구분과 같다.
+   기준금액은 종류와 상관없이 95,000원/1개(연) — 공단 질의·응답 Q3-3 · Q3-5. 그래서 종류는 금액을 바꾸지 않고, 청구 화면에 고르는 값일 뿐이다.
+   저장: 환자 p.maskKind(지금 쓰는 마스크) · 그 달 ov.maskKind(그 달 청구에 넣는 값 — 사람이 정한 것) · 소모품 기록 n.sup.mask{kind,prod,size}.
+         제품 이름은 전부터 있던 p.maskType(LMTS 고객정보의 마스크종류) · ov.maskItem(LMTS 월청구자료의 품목) 그대로, 사람이 그 달에 고쳐 적으면 ov.maskProd. 규격은 p.maskSize · ov.maskSize.
+   어림(maskKindGuess): 이름에 '나잘 · 필로우 · 풀페이스' 같은 말이 있으면 고를 때 미리 골라 둔다 — **어림한 값은 청구 값으로 내보내지 않는다**(사람이 한 번 눌러 정해야 나간다) ═══ */
+const MASK_KINDS=[['nasal','코형','코형 마스크(Nasal)'],['pillow','콧구멍형','콧구멍형 마스크(Pillow)'],['facial','안면형','안면형 마스크(Facial)']];
+const maskKindOk=k=>MASK_KINDS.some(x=>x[0]===k);
+const maskKindKo=k=>(MASK_KINDS.find(x=>x[0]===k)||[])[1]||'';
+const maskKindFull=k=>(MASK_KINDS.find(x=>x[0]===k)||[])[2]||'';
+function maskKindGuess(t){
+  const x=String(t||'').toLowerCase().replace(/\s/g,'');
+  if(!x)return '';
+  if(/필로우|필로|pillow|콧구멍/.test(x))return 'pillow';
+  if(/풀페이스|풀훼이스|fullface|full|안면|facial|oronasal|구강/.test(x))return 'facial';
+  if(/나잘|네이잘|nasal|코형|비강/.test(x))return 'nasal';
+  return '';
+}
+function maskOf(p,ov){
+  ov=ov||{};p=p||{};
+  const prod=String(ov.maskProd||ov.maskItem||p.maskType||'').trim();
+  const kind=maskKindOk(ov.maskKind)?ov.maskKind:(maskKindOk(p.maskKind)?p.maskKind:'');
+  return {kind,guess:kind?'':maskKindGuess(prod),prod,size:String(ov.maskSize||ov.maskSpec||p.maskSize||'').trim(),src:maskKindOk(ov.maskKind)?'month':(kind?'patient':'')};
+}
+const maskTxt=m=>m?[maskKindKo(m.kind),m.prod,m.size].filter(Boolean).join(' · '):'';
+/* 그 달 청구의 마스크 종류 · 제품 · 규격을 적는다 — 공단 청구를 끝낸 달은 그대로 둔다. 금액은 바뀌지 않으므로 승인번호가 있는 달도 고칠 수 있다 */
+function maskMonthSet(p,ym,m){
+  const o=getOv(ym,p.id);if(claimedAny(o))return false;
+  const patch={};
+  if(maskKindOk(m.kind)&&o.maskKind!==m.kind)patch.maskKind=m.kind;
+  if(m.prod!==undefined){if(m.prod&&m.prod!==(o.maskItem||'')){if(o.maskProd!==m.prod)patch.maskProd=m.prod;}else if(o.maskProd)patch.maskProd=null;}
+  if(m.size!==undefined){if(m.size&&m.size!==(o.maskSpec||'')){if(o.maskSize!==m.size)patch.maskSize=m.size;}else if(o.maskSize)patch.maskSize=null;}
+  if(Object.keys(patch).length)setOv(ym,p.id,patch);
+  return true;
+}
+/* 고르는 창 — 📅 월별 청구의 마스크 옆 단추 · 📋 청구 입력 창에서. 저장했으면 true */
+function maskAsk(p,ym){
+  return dlgQueue((finish,mark)=>{
+    const ov=getOv(ym,p.id),m=maskOf(p,ov),lock=claimedAny(ov),pick=m.kind||m.guess;
+    $('#dlgHost').innerHTML=`<div class="modalBack" id="mkBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:520px;max-width:96vw">
+      <h3>😷 마스크 종류 — ${esc(p.name)} · ${ym.replace('-','년 ')}월 청구</h3>
+      <div class="hint" style="margin-bottom:10px;line-height:1.7">공단 청구 화면 <b>소모품구분</b>에 고르는 값입니다(코형 · 콧구멍형 · 안면형). 종류가 달라도 금액은 같습니다.${(!m.kind&&m.guess)?`<br><span style="color:#b45309">'${esc(m.prod)}'에서 어림해 <b>${maskKindKo(m.guess)}</b>을 골라 두었습니다 — 맞는지 보고 저장하세요.</span>`:''}</div>
+      <div class="cx-frow"><label style="min-width:5.4rem">종류</label><span class="cx-seg2" id="mkSeg">${MASK_KINDS.map(x=>`<button type="button" data-v="${x[0]}" class="${x[0]===pick?'on':''}" title="${x[2]}">${x[1]}</button>`).join('')}</span></div>
+      <div class="cx-frow"><label style="min-width:5.4rem">제품 이름</label><input id="mkProd" value="${esc(m.prod)}" placeholder="예: 카라나잘 (선택)" style="width:13rem"><span class="hint">선택</span></div>
+      <div class="cx-frow"><label style="min-width:5.4rem">규격</label><input id="mkSize" value="${esc(m.size)}" placeholder="예: M (선택)" style="width:6rem"><span class="hint">선택</span></div>
+      <div class="cx-frow"><label style="min-width:5.4rem"></label><label class="ck" style="font-weight:500"><input type="checkbox" id="mkKeep" checked> 이 환자의 마스크로 기억 — 다음 마스크 때 미리 골라 둡니다</label></div>
+      <div id="mkMsg" style="min-height:1.4rem;font-size:.82rem;color:var(--red);margin-top:4px">${lock?'공단 청구를 끝낸 달입니다 — 고치려면 청구완료를 먼저 해제하세요.':''}</div>
+      <div class="actions"><button class="btn" id="mkCancel">그만두기</button><button class="btn primary" id="mkOk"${lock?' disabled':''}>저장</button></div></div></div>`;
+    const done=v=>{$('#dlgHost').innerHTML='';finish(v);};
+    $('#mkSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mkSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#mkMsg').textContent='';};
+    $('#mkOk').onclick=()=>{
+      if(!state)return done(false);
+      const q=state.patients.find(x=>x.id===p.id);if(!q)return done(false);
+      const on=$('#mkSeg').querySelector('button.on'),kind=on?on.dataset.v:'',prod=$('#mkProd').value.trim(),size=$('#mkSize').value.trim();
+      if(!maskKindOk(kind)){$('#mkMsg').textContent='종류(코형 · 콧구멍형 · 안면형)를 골라 주세요.';return;}
+      if(!maskMonthSet(q,ym,{kind,prod,size})){$('#mkMsg').textContent='공단 청구를 끝낸 달입니다 — 고치려면 청구완료를 먼저 해제하세요.';return;}
+      if($('#mkKeep').checked){q.maskKind=kind;if(prod)q.maskType=prod;if(size)q.maskSize=size;}
+      histTag('😷 마스크 종류');persist();done(true);};
+    $('#mkCancel').onclick=()=>done(false);
+    $('#mkBack').onclick=e=>{if(e.target.id==='mkBack')done(false);};
+  });
+}
+/* ═══ 📄 표준계약서의 계약기간 — 끝나서 새로 쓴 계약서 (v2026.12.05.14 — 사용자 2026-12-05 "처방전 갱신이나 압력변경인 경우는 표준 계약서를 안냄.
+   계약기간 끝날때 되서 새로 쓰는경우에는 표준 계약서 다시 내야 하고" · 계약기간은 "5년 써요")
+   표준계약서를 공단에 내는 때: 계약한 달 · 순응 통과 뒤 첫 청구(순응 후 새로 쓴 것) · 기기 교체로 다시 쓴 때 · **계약기간이 끝나 새로 쓴 때**. 처방전 갱신 · 압력 변경에는 내지 않는다.
+   계약기간(v2026.12.05.16 — 사용자 2026-12-05 "표준계약서 순응후에 새로 적으면 종료일은 기존 계약서랑 보통 같이가"): **처음 계약일(계약시작일)부터 n년**(설정 contractYears · 처음 값 5).
+   순응 통과 · 기기 교체로 계약서를 다시 써도 **종료일은 그대로**다(시작일만 그날). 계약기간이 끝나 새로 쓴 날(p.ctRenews[].date)부터 다시 n년을 센다.
+   끝 = 적어 둔 종료일(처음 계약서 p.ctEnd · 새로 쓴 것 ctRenews[].end), 없으면 센 날 + n년 − 1일. 계약시작일이 없거나 어림값이면 다루지 않는다.
+   (v2026.12.05.14 · .15 는 순응통과일부터 셌다 — 틀린 풀이였다.)
+   공단 화면의 업체계약기간(엑셀 `업체계약기간시작/종료`)은 이것과 따로다 — 처방기간을 따른다(자동입력 쪽 실제 화면 22건 · 사용자 확인). 여기서 바꾸지 않는다.
+   p.ctRenews=[{date 새 계약서의 계약 날짜(계약기간 시작일),end? 다르게 쓴 종료일,at}] · p.ctEnd = 순응 후 처음 계약서의 종료일을 다르게 썼을 때만 ═══ */
+/* 년수(v2026.12.05.17): 설정에 적은 값 1~20. **0 · 빈 값 · 이상한 값이면 이 기능 전체가 꺼진다**(알림 · 줄 · 서류 앱에 보내는 종료일 모두) — 정식 주소는 다른 업체도 쓰고,
+   계약기간을 5년으로 쓰는 것은 숨길의 방식이라 처음 값은 업체명에 '숨길'이 든 곳만 5, 그 밖은 0(끔)이다(loadState 의 처음 값 채우기). 설정 › 표준계약서 계약기간(년)에서 바꾼다 */
+const ctYears=()=>{const n=Number(state&&state.settings&&state.settings.contractYears);return (Number.isFinite(n)&&n>=1&&n<=20)?Math.round(n):0;};
+const ctEndDefault=start=>{const d=pd(start);d.setFullYear(d.getFullYear()+ctYears());d.setDate(d.getDate()-1);return fd(d);};
+const ctRenewsOf=p=>(Array.isArray(p&&p.ctRenews)?p.ctRenews.filter(x=>x&&isYmd(x.date)):[]).slice().sort((a,b)=>a.date<b.date?-1:1);
+function ctNow(p){
+  if(!ctYears()||!p||!isYmd(p.rentStart)||p.rentStartEst)return null;
+  const rn=ctRenewsOf(p).filter(x=>x.date>p.rentStart),last=rn[rn.length-1]||null;
+  const start=last?last.date:p.rentStart;   /* 계약기간을 세기 시작한 날 — 처음 계약일, 또는 계약기간이 끝나 새로 쓴 날 */
+  const end=last?(isYmd(last.end)&&last.end>last.date?last.end:ctEndDefault(start)):((isYmd(p.ctEnd)&&p.ctEnd>start)?p.ctEnd:ctEndDefault(start));
+  return {start,end,src:last?'renew':'first'};
+}
+/* 그 구간에 '계약기간이 끝나 새로 쓴 계약서'의 계약 날짜가 드는가 — 그 청구에 계약서를 낸다 */
+const ctRenewIn=(p,s,e)=>ctRenewsOf(p).find(x=>s&&e&&x.date>=s&&x.date<=e)||null;
+/* 적는 창 — 지금 계약서의 계약기간을 보고, 새로 쓴 계약서를 적거나 지운다. 바뀌었으면 true */
+function ctDialog(p0){
+  return dlgQueue((finish,mark)=>{
+    let changed=false;const today=fd(new Date());
+    const P=()=>state&&state.patients.find(x=>x.id===p0.id);
+    const draw=msg=>{
+      const p=P();if(!p){$('#dlgHost').innerHTML='';finish(changed);return;}
+      const cn=ctNow(p),rn=ctRenewsOf(p),left=cn?diffDays(today,cn.end):null;
+      $('#dlgHost').innerHTML=`<div class="modalBack" id="ctBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:600px;max-width:96vw">
+        <h3>📄 표준계약서 — ${esc(p.name)}${p.mgmtCode?` <span class="hint" style="font-weight:400">${esc(p.mgmtCode)}</span>`:''}</h3>
+        ${!cn?`<div class="hint" style="line-height:1.7">${ctYears()?'계약시작일이 없거나 어림값이라 계약기간을 셀 수 없습니다 — 먼저 환자 정보의 계약시작일을 확인해 주세요.':'표준계약서 계약기간을 쓰지 않도록 되어 있습니다 — ⚙️ 설정 › 표준계약서 계약기간(년)에 년수를 넣으면 켜집니다.'}</div>`
+        :`<div class="hint" style="margin-bottom:10px;line-height:1.7">표준계약서를 공단에 내는 때: 계약한 달 · 순응 통과 뒤 첫 청구 · 기기 교체로 다시 쓴 때 · <b>계약기간이 끝나 새로 쓴 때</b>.<br>처방전 갱신 · 압력 변경에는 내지 않습니다. 새로 쓴 날을 적으면 <b>그 달 청구에 계약서를 내라고 서류보관함에 알립니다.</b></div>
+        <div style="padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;line-height:1.8;font-size:.86rem">
+          <b>지금 계약기간</b> — <b>${esc(cn.start)} ~ ${esc(cn.end)}</b> <span class="hint">(${cn.src==='first'?'처음 계약일부터':'계약기간이 끝나 새로 쓴 날부터'} ${ctYears()}년)</span>
+          ${left<0?`<span class="badge warn">끝난 지 ${-left}일</span>`:left<=60?`<span class="badge warn">D-${left}</span>`:`<span class="hint">· ${left}일 남음</span>`}
+          <div class="hint" style="line-height:1.6">순응 통과 · 기기 교체로 계약서를 다시 써도 <b>종료일은 그대로</b>입니다(시작일만 그날).</div>
+          ${cn.src==='first'?`<div class="cx-frow" style="margin:4px 0 0"><label style="min-width:9.5rem;font-weight:500">종료일을 다르게 썼으면</label><input type="date" id="ctBaseEnd" value="${esc(cn.end)}" style="width:9.5rem"><button class="btn sm" id="ctBaseSave">고치기</button></div>`:''}
+        </div>
+        ${rn.length?`<div style="margin-top:10px;font-size:.86rem"><b>새로 쓴 계약서</b>${rn.map(x=>`<div class="cx-frow" style="margin:3px 0"><span>📄 ${esc(x.date)} ~ ${esc(isYmd(x.end)&&x.end>x.date?x.end:ctEndDefault(x.date))}</span><button class="btn sm danger" data-ctdel="${esc(x.date)}">지우기</button></div>`).join('')}</div>`:''}
+        <div style="margin-top:12px;font-size:.86rem"><b>계약기간이 끝나 새로 썼으면</b>
+          <div class="cx-frow" style="margin:4px 0 0"><label style="min-width:5.4rem">계약 날짜</label><input type="date" id="ctNewS" style="width:9.5rem" title="새 표준계약서의 계약기간 시작일"><span style="margin:0 6px">~</span><input type="date" id="ctNewE" style="width:9.5rem" title="새 표준계약서의 계약기간 종료일 — 비우면 시작 + ${ctYears()}년"><button class="btn sm primary" id="ctAdd">적기</button></div>
+          <div class="hint">종료일을 비우면 계약 날짜 + ${ctYears()}년으로 셉니다(⚙️ 설정에서 바꿀 수 있습니다).</div></div>`}
+        <div id="ctMsg" style="min-height:1.4rem;font-size:.82rem;color:var(--red);margin-top:6px;white-space:pre-wrap">${esc(msg||'')}</div>
+        <div class="actions"><button class="btn primary" id="ctClose">닫기</button></div></div></div>`;
+      const done=()=>{$('#dlgHost').innerHTML='';finish(changed);};
+      $('#ctClose').onclick=done;
+      $('#ctBack').onclick=e=>{if(e.target.id==='ctBack')done();};
+      const sE=$('#ctNewS'),eE=$('#ctNewE');
+      if(sE)sE.addEventListener('change',()=>{if(isYmd(sE.value)&&(!eE.value||eE.dataset.auto==='1')){eE.value=ctEndDefault(sE.value);eE.dataset.auto='1';}});
+      if(eE)eE.addEventListener('input',()=>{eE.dataset.auto='0';});
+      const save=()=>{histTag('📄 표준계약서');persist();changed=true;};
+      if($('#ctAdd'))$('#ctAdd').onclick=()=>{
+        const q=P();if(!q)return done();
+        const d=sE.value,e=eE.value;
+        if(!isYmd(d))return draw('새 계약서의 계약 날짜를 넣어 주세요.');
+        if(d<=q.rentStart)return draw(`계약 날짜가 계약시작일(${q.rentStart})보다 뒤여야 합니다.`);
+        {const c0=ctNow(q);if(c0&&d<addDays(c0.end,-180))return draw(`지금 계약기간이 ${c0.end}까지입니다 — 계약기간이 끝나 새로 쓴 계약서만 여기에 적습니다.\n순응 통과 · 기기 교체로 다시 쓴 계약서는 적지 않아도 됩니다(종료일이 그대로이고, 차트가 이미 알고 있습니다).`);}
+        if(e&&(!isYmd(e)||e<=d))return draw('종료일이 계약 날짜보다 뒤여야 합니다.');
+        if(ctRenewsOf(q).some(x=>x.date===d))return draw(`${d}에 이미 적은 계약서가 있습니다.`);
+        q.ctRenews=[...ctRenewsOf(q),{date:d,...((e&&e!==ctEndDefault(d))?{end:e}:null),at:today}].sort((a,b)=>a.date<b.date?-1:1);
+        save();draw('');};
+      if($('#ctBaseSave'))$('#ctBaseSave').onclick=()=>{
+        const q=P();if(!q)return done();
+        const e=$('#ctBaseEnd').value;
+        if(!isYmd(e)||e<=q.rentStart)return draw('종료일이 계약시작일보다 뒤여야 합니다.');
+        if(e===ctEndDefault(q.rentStart))delete q.ctEnd;else q.ctEnd=e;
+        save();draw('');};
+      document.querySelectorAll('#ctBack [data-ctdel]').forEach(b=>{b.onclick=()=>{
+        const q=P();if(!q)return done();
+        q.ctRenews=ctRenewsOf(q).filter(x=>x.date!==b.dataset.ctdel);if(!q.ctRenews.length)delete q.ctRenews;
+        save();draw('');};});
+    };
+    draw('');
+  });
+}
 function maskDupWarn(pid,ym,maskNow){
   if(!maskNow)return false;
   const year=ym.slice(0,4);let cnt=0;
@@ -3474,6 +3634,8 @@ function openPatModal(id,src){
         <option value="0" ${p.cashUse!=='1'?'selected':''}>0 · 소득공제(개인)</option>
         <option value="1" ${p.cashUse==='1'?'selected':''}>1 · 지출증빙(사업자)</option></select></div>
       <div class="full"><label>주소 <span style="font-weight:400">(세금계산서용, 선택)</span></label><input id="f_addr" value="${esc(p.addr||'')}"></div>
+      <div class="full"><label>😷 마스크 <span style="font-weight:400">— 종류는 공단 청구 화면의 소모품구분(코형 · 콧구멍형 · 안면형). 제품 이름 · 규격은 선택</span></label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><select id="f_maskKind" style="width:auto"><option value="">종류 —</option>${MASK_KINDS.map(x=>`<option value="${x[0]}" ${p.maskKind===x[0]?'selected':''}>${x[2]}</option>`).join('')}</select><input id="f_maskType" value="${esc(p.maskType||'')}" placeholder="제품 이름 (예: 카라나잘)" style="flex:1;min-width:9rem"><input id="f_maskSize" value="${esc(p.maskSize||'')}" placeholder="규격 (예: M)" style="width:7rem"></div></div>
       <div><label>기기 종류</label><select id="f_device">${DEVICES.map(d=>`<option ${p.device===d?'selected':''}>${d}</option>`).join('')}</select></div>
       <div><label>모델명</label><input id="f_model" value="${esc(p.model||'')}"></div>
       <div><label>처방압력 <span style="font-weight:400">(cmH₂O, 예: 4-15 · 쓰던 환자의 값을 바꾸면 바꾼 날짜를 묻습니다)</span></label><input id="f_pressure" value="${esc(p.pressure!==undefined?p.pressure:defaultPressure())}" placeholder="4-15"></div>
@@ -3676,6 +3838,9 @@ function openPatModal(id,src){
     /* 전자처방전 등록번호는 지금 처방전의 것으로 묶어 둔다(번호를 새로 적었거나 묶인 처방전이 없을 때). 번호를 지우면 묶음도 지운다 */
     obj.rxRegFor=obj.rxRegNo?((prev&&prev.rxRegNo===obj.rxRegNo&&prev.rxRegFor)?prev.rxRegFor:(obj.rxStart||obj.rentStart||null)):null;
     obj.doctor=obj.docName+(obj.docLicense?`(${obj.docLicense})`:''); /* 구형식 호환 */
+    /* 😷 마스크 종류 · 제품 이름 · 규격(v2026.12.05.13) — 비우면 그 칸을 지운다 */
+    {const mk=$('#f_maskKind')?$('#f_maskKind').value:'',mt=$('#f_maskType')?$('#f_maskType').value.trim():'',ms=$('#f_maskSize')?$('#f_maskSize').value.trim():'';
+      if(maskKindOk(mk))obj.maskKind=mk;else delete obj.maskKind;if(mt)obj.maskType=mt;else delete obj.maskType;if(ms)obj.maskSize=ms;else delete obj.maskSize;}
     /* 재처방 이력이 바뀌면: 승인번호·청구완료가 있는 달은 구간이 어긋나므로 차단, 마지막 '변경 후' 압력을 현재 처방압력으로, 압력 변경 감지 표시 해제 */
     {const prevL=rxChangesOf(prev||{}),key=x=>`${x.date}|${x.from}|${x.to}`;
       const changedDates=[...prevL.filter(x=>!rxcList.some(y=>key(y)===key(x))),...rxcList.filter(x=>!prevL.some(y=>key(y)===key(x)))].map(x=>x.date);
@@ -4190,7 +4355,7 @@ function beginImport(fname){
   histHold=true;histSrcHeld='📥 '+fname;
   importUndo={at:Date.now(),files:[fname],snap:JSON.stringify({patients:state.patients,months:state.months})};
 }
-const FIELD_KO={privFrom:'개인사용 시작일',privTo:'개인사용 끝난 날',privWhy:'개인사용 사유',privRemind:'급여 재등록 알릴 날',passDateEst:'순응통과일 추정 표시',rentStartEst:'계약시작일 추정 표시',proxyStart:'위임 시작일',proxyEnd:'위임 만료일',proxyOk:'위임 승인 확인일',rxRegNo:'전자처방전 등록번호',rxRegFor:'전자처방전의 처방시작일',rrn:'주민번호',phone:'연락처',addr:'주소',birthDate:'생년월일',rentStart:'계약시작일',rentEnd:'계약종료일',rxStart:'처방시작일',rxEnd:'처방종료일',rxEndPrev:'이전 처방종료일',passDate:'순응통과일',pressure:'처방압력',model:'모델',sn:'S/N',device:'기기',mgmtCode:'차트번호',staff:'담당자',branch:'지사',branchFax:'지사팩스',docName:'의사',docLicense:'면허',docSpecNo:'전문의번호',hospital:'병원',doctor:'의사',maskType:'마스크종류',maskDate:'마스크구매일',maskMonth:'마스크구독월',adaptStart:'순응시작일',adaptEnd:'순응종료일',adaptWinStart:'통과기간시작',adaptWinEnd:'통과기간종료',adaptDays4h:'4시간 사용일',adaptJudge:'순응판정일',psgDate:'PSG검사일',nextVisit:'진료예정일',lastVisit:'최근진료일',adaptStatus:'순응상태',adaptRxType:'최종처방전',payMethod:'결제',cashIdNum:'현금영수증번호',cashUse:'용도',memo:'메모',
+const FIELD_KO={ctRenews:'새로 쓴 표준계약서(계약기간 만료)',ctEnd:'표준계약서 종료일',maskKind:'마스크 종류(소모품구분)',maskType:'마스크 제품',maskSize:'마스크 규격',privFrom:'개인사용 시작일',privTo:'개인사용 끝난 날',privWhy:'개인사용 사유',privRemind:'급여 재등록 알릴 날',passDateEst:'순응통과일 추정 표시',rentStartEst:'계약시작일 추정 표시',proxyStart:'위임 시작일',proxyEnd:'위임 만료일',proxyOk:'위임 승인 확인일',rxRegNo:'전자처방전 등록번호',rxRegFor:'전자처방전의 처방시작일',rrn:'주민번호',phone:'연락처',addr:'주소',birthDate:'생년월일',rentStart:'계약시작일',rentEnd:'계약종료일',rxStart:'처방시작일',rxEnd:'처방종료일',rxEndPrev:'이전 처방종료일',passDate:'순응통과일',pressure:'처방압력',model:'모델',sn:'S/N',device:'기기',mgmtCode:'차트번호',staff:'담당자',branch:'지사',branchFax:'지사팩스',docName:'의사',docLicense:'면허',docSpecNo:'전문의번호',hospital:'병원',doctor:'의사',maskType:'마스크종류',maskDate:'마스크구매일',maskMonth:'마스크구독월',adaptStart:'순응시작일',adaptEnd:'순응종료일',adaptWinStart:'통과기간시작',adaptWinEnd:'통과기간종료',adaptDays4h:'4시간 사용일',adaptJudge:'순응판정일',psgDate:'PSG검사일',nextVisit:'진료예정일',lastVisit:'최근진료일',adaptStatus:'순응상태',adaptRxType:'최종처방전',payMethod:'결제',cashIdNum:'현금영수증번호',cashUse:'용도',memo:'메모',
   ahi:'PSG AHI',docHist:'서류 발행 이력',avgMinManual:'평균사용시간(수동)',rxChanges:'재처방(압력 변경) 이력',devChanges:'기기 교체 이력',cmsNo:'효성CMS+ 회원번호',rxChangePending:'압력 변경 감지',cashApproveSrc:'현금승인 출처',taxApproveSrc:'세금승인 출처',seg3:'구간3',seg4:'구간4',seg5:'구간5',seg6:'구간6',d1:'구간1 일수',d2:'구간2 일수',mask:'마스크',maskSeg:'마스크 구간',maskItem:'마스크 품목',maskSpec:'마스크 규격',abroad:'해외일',trips:'해외 출입국',avgMin:'평균사용시간',selfFull:'전액본인부담',cashApprove:'현금 승인번호',taxApprove:'세금 승인번호',cashDate:'현금 작성일',taxDate:'세금 작성일',taxIssue:'세금 발급일',cashPaid:'현금 입금',taxPaid:'세금 입금',claimed:'청구완료',snap:'청구 스냅샷',seg2:'구간2',lmts:'LMTS 요약',adapt:'LMTS 순응후'};
 const fko=k=>FIELD_KO[k]||k;
 const fmtV=v=>v==null||v===''?'—':typeof v==='boolean'?(v?'예':'아니오'):(typeof v==='object'?(Array.isArray(v)?`[${v.length}]`:'{…}'):String(v));
@@ -5750,7 +5915,8 @@ const CLAIMX_COLS=[['청구월','t'],['차트번호','t'],['구간','n'],['청�
   ['양압기관리번호','t'],['모델명','t'],['기기계약금액','n'],['기기산정기준','n'],['기기본인부담','n'],['기기공단부담','n'],['제조년월','t'],
   ['마스크제품','t'],['마스크구입금액','n'],['마스크산정기준','n'],['마스크본인부담','n'],['마스크공단부담','n'],
   ['세금계산서작성일자','t'],['세금계산서승인번호','t'],['결제방식','t'],['현금영수증거래일','t'],['현금영수증승인번호','t'],['현금영수증합계금액','n'],
-  ['보험자격','t'],['내부번호','t']];
+  ['보험자격','t'],['내부번호','t'],
+  ['소모품구분','t']];   /* (v2026.12.05.13 — 맨 끝에 더함) 마스크가 있는 줄의 공단 화면 소모품구분: 코형 마스크(Nasal) · 콧구멍형 마스크(Pillow) · 안면형 마스크(Facial). 사람이 정한 값만 — 없으면 빈 칸 */
 const claimxDate=v=>{const m=/^\d{4}-\d{2}-\d{2}/.exec(String(v||''));return m?m[0]:String(v||'');};
 function claimxBuild(ym,opt){
   opt=opt||{};
@@ -5811,7 +5977,8 @@ function claimxBuild(ym,opt){
       if(u.total!==rentBase+mBase||u.total!==u.bonin+u.gong||rentBase!==rentBonin+u.rentGong||u.bonin!==rentBonin+(u.mask?u.maskBonin:0)||u.gong!==u.rentGong+(u.mask?u.maskGong:0)||(u.mask&&mBase!==u.maskBonin+u.maskGong))why.push('금액의 합이 맞지 않습니다(차트 계산 확인 필요)');
       if(why.length){hold.push({...tag,why});continue;}
       if(card&&u.bonin>0)warn.push('카드 결제 — 카드매출전표 첨부');
-      if(u.mask&&!(ov.maskItem||p.maskType))warn.push('마스크 제품 이름 없음');
+      if(u.mask&&!maskOf(p,ov).prod)warn.push('마스크 제품 이름 없음');
+      if(u.mask&&!maskOf(p,ov).kind)warn.push('마스크 종류(소모품구분) 없음 — 월별 청구의 마스크 옆 단추로 고르세요');
       if(caSum)warn.push('현금영수증이 월 합산 한 장');
       if(digits(ta).length!==24)warn.push('세금계산서 승인번호가 24자리가 아님');
       if(!card&&u.bonin>0&&String(ca).length!==9)warn.push('현금영수증 승인번호가 9자리가 아님');
@@ -5832,9 +5999,9 @@ function claimxBuild(ym,opt){
         '사업자등록번호':fmtBiz(sup.regno),'업체명':sup.name||'','사용기간시작':u.s,'사용기간종료':u.e,'사용일수':u.days,'청구일수':null,'업체계약기간시작':ctS||'','업체계약기간종료':rxp.e||'',
         '구입총액':u.total,'월평균사용시간':avgH,'본인부담총액':u.bonin,'공단부담총액':u.gong,'예외기간':excTxt,'청구제외일수':null,'제외사유':'',
         '양압기관리번호':PP.sn||'','모델명':PP.model||'','기기계약금액':rentBase,'기기산정기준':null,'기기본인부담':rentBonin,'기기공단부담':u.rentGong,'제조년월':PP.mfgYm||'',
-        '마스크제품':u.mask?(ov.maskItem||p.maskType||''):'','마스크구입금액':u.mask?mBase:null,'마스크산정기준':null,'마스크본인부담':u.mask?u.maskBonin:null,'마스크공단부담':u.mask?u.maskGong:null,
+        '마스크제품':u.mask?maskOf(p,ov).prod:'','마스크구입금액':u.mask?mBase:null,'마스크산정기준':null,'마스크본인부담':u.mask?u.maskBonin:null,'마스크공단부담':u.mask?u.maskGong:null,
         '세금계산서작성일자':taxDate,'세금계산서승인번호':ta,'결제방식':card?'카드':'현금영수증','현금영수증거래일':card?'':caD,'현금영수증승인번호':card?'':ca,'현금영수증합계금액':(!card&&u.bonin>0)?(caSum?c.bonin:u.bonin):null,
-        '보험자격':ins.n,'내부번호':p.id};
+        '보험자격':ins.n,'내부번호':p.id,'소모품구분':u.mask?maskKindFull(maskOf(p,ov).kind):''};
       out.push({...tag,v,warn,kind});
     }
   }
@@ -5875,7 +6042,7 @@ $('#btnClaimXls').onclick=async()=>{
   const aoa=claimxAoa(b),ws=XLSX.utils.aoa_to_sheet(aoa);textFormatCells(ws,0,aoa.length-1);
   ws['!cols']=CLAIMX_COLS.map(([n,t])=>({wch:Math.max(8,Math.min(26,n.length*2+2,t==='n'?12:26))}));
   const now=new Date(),stamp=`${fd(now).replace(/-/g,'')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
-  const info=[['항목','값'],['내보낸 때',`${fd(now)} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`],['숨길이 판',APP_VERSION],['청구월',ym],['내보낸 청구(줄)',String(b.out.length)],['청구 대상인데 뺀 것',String(b.hold.length)],['청구 완료한 건',withClaimed?'넣음':'뺌'],['양식','공단 청구 자동입력 2026-11-24 — 61열 + 보험자격 · 내부번호']];
+  const info=[['항목','값'],['내보낸 때',`${fd(now)} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`],['숨길이 판',APP_VERSION],['청구월',ym],['내보낸 청구(줄)',String(b.out.length)],['청구 대상인데 뺀 것',String(b.hold.length)],['청구 완료한 건',withClaimed?'넣음':'뺌'],['양식','공단 청구 자동입력 2026-11-24 — 61열 + 보험자격 · 내부번호 + 소모품구분(2026-12-05 · 맨 끝)']];
   const ws2=XLSX.utils.aoa_to_sheet(info);textFormatCells(ws2,0,info.length-1);ws2['!cols']=[{wch:22},{wch:54}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'청구자료');XLSX.utils.book_append_sheet(wb,ws2,'내보내기정보');
   const fname=`공단청구자료_${ym}_${stamp}.xlsx`;
@@ -6373,7 +6540,7 @@ const SETMAP=[['set_regno','supplier.regno'],['set_bizname','supplier.name'],['s
   ['set_email','supplier.email'],
   ['set_p_manual','prices.수동형'],['set_p_auto','prices.자동형'],['set_p_bipap','prices.이중형'],
   ['set_p_maskBase','prices.maskBase'],['set_p_maskBonin','prices.maskBonin'],
-  ['set_maskItem','maskItem'],['set_maskSpec','maskSpec'],['set_autolock','autolock'],
+  ['set_maskItem','maskItem'],['set_maskSpec','maskSpec'],['set_autolock','autolock'],['set_contractYears','contractYears'],
   ['set_c_sick','claim.sickCode'],['set_c_sickName','claim.sickName'],
   ['set_c_hospCode','claim.hospCode'],['set_c_hospName','claim.hospName'],
   ['set_c_specNo','claim.specNo'],['set_c_spec','claim.specialty'],['set_c_pressure','claim.pressure'],
@@ -6665,6 +6832,7 @@ function docsPayload(p,opt){
   if(post){
     const rs=opt.rxDate||((p.rxStart&&p.passDate&&p.rxStart>=p.passDate)?p.rxStart:(p.passDate||p.rxStart||''));
     d.contractStart=rs;
+    {const cn=ctNow(p);if(cn&&rs&&cn.end>rs)d.contractEnd=cn.end;}   /* 순응 후 새로 쓰는 표준계약서의 종료일 = 기존 계약서의 종료일 그대로(v2026.12.05.16 — 사용자 "종료일은 기존 계약서랑 보통 같이가"). 처방기간은 따로 */
     if(!opt.rxDate&&p.rxEnd&&rs&&p.rxEnd>rs)d.rxEnd=p.rxEnd;
     d.awStart=p.adaptWinStart||'';d.awEnd=p.adaptWinEnd||'';d.awDays=p.adaptDays4h!=null?String(p.adaptDays4h):'';
   }else{
@@ -6689,6 +6857,7 @@ function docsPayload(p,opt){
     const rx=rxPeriodFor(p,{phase:post?'post':'pre'});
     d.contractStart=opt.swap.ctStart||opt.swap.date||fd(new Date());d.docDate=opt.swap.ctDate||opt.swap.ctStart||opt.swap.date||fd(new Date());
     if(rx.s)d.rxStart=rx.s;if(rx.e&&rx.e>=d.contractStart){d.rxEnd=rx.e;d.contractEnd=rx.e;}
+    {const cn=ctNow(p);if(cn&&cn.end>=d.contractStart)d.contractEnd=cn.end;}   /* 계약서의 종료일은 기존 계약서 그대로(v2026.12.05.16) — 계약기간을 셀 수 없으면 전처럼 처방기간의 끝 */
     if(opt.swap.sn)d.sn=opt.swap.sn;
     d.__pages=[6];
   }
@@ -6956,6 +7125,8 @@ function histFmt(k,raw){
   if(raw==null)return '';
   let v;try{v=JSON.parse(raw);}catch(e){v=raw;}
   if(k==='payMethod')return v==='card'?'카드':'현금영수증';
+  if(k==='maskKind')return maskKindKo(v)||String(v);
+  if(k==='ctRenews'&&Array.isArray(v))return v.map(x=>`${String(x.date||'').slice(2)}${x.end?' ~ '+String(x.end).slice(2):''}`).join(', ')||'없음';
   if(k==='insureType')return (INSURE[v]||{}).n||String(v);
   if(k==='privWhy')return PRIV_WHY[v]||String(v);
   if(k==='cashUse')return v==='1'?'지출증빙':'소득공제';
@@ -7030,7 +7201,7 @@ const NOTE_KIND=[['con','상담'],['chk','점검'],['sup','소모품'],['rx','�
 const NOTE_LOCKK=['rx','trip','dev'];   /* 저장할 때 환자 정보·청구를 바꾸는 종류 — 고치기에서 종류를 못 바꿈 (dev = 🛠 고장·교체: S/N · 고장 접수) */
 const SUP_ITEMS=[['mask','😷 마스크'],['cushion','쿠션·필로우'],['headgear','헤드기어'],['tube','튜브(호스)'],['filter','필터'],['chamber','가습 물통'],['etc','기타']];
 const SUP_KO=Object.fromEntries(SUP_ITEMS);
-const supTxt=sp=>{const it=(sp&&sp.items)||{};return SUP_ITEMS.filter(([k])=>it[k]).map(([k,l])=>`${l}${Number(it[k])>1?' '+it[k]+'개':''}`).join(' · ');};
+const supTxt=sp=>{const it=(sp&&sp.items)||{};return SUP_ITEMS.filter(([k])=>it[k]).map(([k,l])=>`${l}${Number(it[k])>1?' '+it[k]+'개':''}${(k==='mask'&&sp.mask&&maskTxt(sp.mask))?` (${maskTxt(sp.mask)})`:''}`).join(' · ');};
 const LASTVIA_KEY='sumgilChart.lastVia',CXSORT_KEY='sumgilChart.cxSort';
 const NOTE_CHECKS=[['press','압력·알람'],['use','사용시간 확인·안내'],['filter','필터·세척'],['mask','마스크 상태'],['issue','불편 사항']];
 const KIND_KO={con:'상담',chk:'점검',sup:'소모품',rx:'처방',trip:'해외',dev:'기기',cmp:'불편',etc:'기타',msg:'문자'};   /* msg = 💬 문자 발송이 남긴 기록(쓰기 폼에서는 못 고름) */
@@ -7066,6 +7237,9 @@ function chartTodos(p,ns,today){
     out.push({date:p.adaptJudge||today,text:'순응 통과 — 순응 후 처방전 받으면 💊 처방 › ✅ 순응 통과 처방으로 기록',src:'순응중 관리(LMTS)',kind:'rx'});
   if(p.passDate&&p.passDateEst)out.push({date:p.passDate,text:`순응통과일 추정(${p.passDate.slice(5)}) — 처방전 날짜로 ✅ 순응 통과 처방 기록`,src:'월청구자료',kind:'rx'});
   if(awTodoOn(p,today))out.push({date:p.passDate,text:'순응 판정 값 넣기 — 연속 30일 사용기간 · 4시간 이상 사용일수 (통과 뒤 첫 청구에 필요)',src:'순응 통과',kind:'aw'});
+  /* 📄 표준계약서 계약기간이 60일 안에 끝나거나 끝났으면 — 새로 쓰고, 쓴 날을 적는다(v2026.12.05.14). 반납한 환자 · 개인사용 중은 알리지 않는다 */
+  {const cn=ctNow(p);if(cn&&!(p.rentEnd&&p.rentEnd<today)&&!privOn(p,today)){const d=diffDays(today,cn.end);
+    if(d<=60)out.push({date:cn.end,text:d<0?`표준계약서 계약기간이 끝남(${cn.end.slice(2)} · ${-d}일 지남) — 새로 쓰고, 쓴 날을 적어 주세요`:`표준계약서 계약기간 종료 D-${d} (${cn.end.slice(2)}) — 새 계약서 준비`,src:'계약 기간',kind:'ct'});}}
   const pvOn=privOn(p,today)&&!(p.rentEnd&&p.rentEnd<today);   /* 개인사용 중: 처방 종료 · 순응 기간 알림 대신 급여 재등록 안내 */
   if(pvOn&&p.privRemind){const d=diffDays(today,p.privRemind);
     if(d<=30)out.push({date:p.privRemind,text:d<=0?privDueTxt(p,today):`급여 재등록(순응 재도전) 안내 D-${d} — 개인사용 ${p.privFrom.slice(5)} 부터`,src:'개인사용',kind:'rx'});}
@@ -7085,11 +7259,11 @@ function chartTodos(p,ns,today){
 function noteApplyEdit(n,f,by,at){
   (n.edits=n.edits||[]).push({at,by,prev:{date:n.date,by:n.by,via:n.via,kind:n.kind,text:n.text,checks:n.checks||null,sup:n.sup||null,next:n.next||null}});
   const keepDone=n.next&&f.nd===n.next.date&&f.nt===n.next.text?n.next.done:null;
-  Object.assign(n,{date:f.date,by:f.by,via:f.via,kind:f.kind,text:f.text,checks:f.kind==='chk'?{...f.checks}:null,sup:f.kind==='sup'?{items:{...f.sup},maskBill:f.maskLinked||null}:null,rx:f.kind==='rx'?(n.rx||null):null,next:f.nd?{date:f.nd,text:f.nt,done:keepDone}:null,upd:at});
+  Object.assign(n,{date:f.date,by:f.by,via:f.via,kind:f.kind,text:f.text,checks:f.kind==='chk'?{...f.checks}:null,sup:f.kind==='sup'?{items:{...f.sup},maskBill:f.maskLinked||null,...(f.maskMeta?{mask:{...f.maskMeta}}:null)}:null,rx:f.kind==='rx'?(n.rx||null):null,next:f.nd?{date:f.nd,text:f.nt,done:keepDone}:null,upd:at});
 }
 function noteNew(pid,f,at){
   return {id:rid('n'),pid,date:f.date,by:f.by,via:f.via,kind:f.kind,text:f.text,checks:f.kind==='chk'?{...f.checks}:null,
-    sup:f.kind==='sup'?{items:{...(f.sup||{})},maskBill:f.maskLinked||null}:null,rx:null,
+    sup:f.kind==='sup'?{items:{...(f.sup||{})},maskBill:f.maskLinked||null,...(f.maskMeta?{mask:{...f.maskMeta}}:null)}:null,rx:null,
     next:f.nd?{date:f.nd,text:f.nt,done:null}:null,at,upd:null,del:null,edits:[]};
 }
 /* 소모품 마스크 → 그 달 월별 청구 '마스크' 칸 (공단 청구 마스크는 연 1회) */
@@ -7892,6 +8066,7 @@ function autoDlg(p,o){
 }
 function autoEditOpen(pid,kind,key){
   const P=()=>state&&state.patients.find(x=>x.id===pid),p=P();if(!p)return Promise.resolve(false);
+  if(kind==='ctr')return ctDialog(p);   /* 📄 표준계약서의 계약기간 · 새로 쓴 계약서 */
   const today=fd(new Date()),W=fn=>(...a)=>{const q=P();return q?fn(q,...a):{err:'환자를 찾지 못했습니다.'};};
   let o=null;
   if(kind==='rent'){const hasRx=(p.rxStart===p.rentStart||!p.rxStart)&&!!p.rxEnd&&!p.passDate;
@@ -7932,6 +8107,9 @@ function autoEditOpen(pid,kind,key){
 function chartAutoItems(p){
   const it=[],M=ym=>Number(ym.slice(5));
   if(p.rentStart)it.push({date:p.rentStart,f:'rx',lab:'계약',ed:'rent',txt:`🤝 계약 시작 · ${p.device||''}${p.model?' '+p.model:''}${p.sn?` · S/N ${p.sn}`:''}${(p.rxStart===p.rentStart||!p.rxStart)&&p.rxEnd&&!p.passDate?` · 처방 ~ ${p.rxEnd.slice(2)}`:''}`});
+  {const cn=ctNow(p);   /* 📄 표준계약서의 계약기간(처음 계약일부터) — [✏️ 고치기]로 계약기간 창 */
+    if(cn)it.push({date:p.rentStart,f:'rx',lab:'계약',ed:'ctr',key:'base',txt:`📄 표준계약서 계약기간 ${p.rentStart.slice(2)} ~ ${((isYmd(p.ctEnd)&&p.ctEnd>p.rentStart)?p.ctEnd:ctEndDefault(p.rentStart)).slice(2)} (${ctYears()}년 · 순응 후 다시 써도 종료일은 그대로)`});
+    for(const x of ctRenewsOf(p).filter(z=>cn&&z.date>p.rentStart))it.push({date:x.date,f:'rx',lab:'계약',ed:'ctr',key:x.date,txt:`📄 표준계약서 새로 씀(계약기간 만료) — ${x.date.slice(2)} ~ ${((isYmd(x.end)&&x.end>x.date)?x.end:ctEndDefault(x.date)).slice(2)} · 그 달 청구에 계약서를 냄`});}
   if(p.rentEnd)it.push({date:p.rentEnd,f:'rx',lab:'계약',ed:'rentEnd',txt:'📦 계약 종료 (반납·해지)'});
   if(p.passDate&&!rxNoteOn(p.id,p.passDate,'pass'))it.push({date:p.passDate,f:'rx',lab:'순응',ed:'pass',txt:`✅ 순응 통과 — 본인부담 ${Math.round(insOf(p).post*100)}% 시작${p.adaptDays4h!=null?` · 연속 30일 중 4시간 이상 ${p.adaptDays4h}일`:''}${p.passDateEst?' (날짜 추정)':''}`});
   if(p.rxStart&&p.rxStart!==p.rentStart&&!rxNoteOn(p.id,p.rxStart,'ext')&&!rxNoteOn(p.id,p.rxStart,'pass'))it.push({date:p.rxStart,f:'rx',lab:'처방',ed:'rxper',txt:`📋 ${p.passDate&&p.rxStart>=p.passDate?'순응 후 ':''}처방 ${p.rxStart.slice(2)} ~ ${p.rxEnd?p.rxEnd.slice(2):'?'}`});
@@ -8063,7 +8241,8 @@ function chartReadForm(){
     trip:{dep:($('#cxTripDep')||{}).value||'',arr:($('#cxTripArr')||{}).value||''},
     dev:{type:segv('devt')||'swap',why:segv('devw')||'fault',sn:($('#cxDevSn')||{}).value||'',model:($('#cxDevModel')||{}).value||'',mfgYm:($('#cxDevMfg')||{}).value||'',
       symptom:($('#cxDevSym')||{}).value||'',send:($('#cxDevSend')||{}).value||'',temp:!!($('#cxDevTemp')&&$('#cxDevTemp').checked),ct:segv('devc')||'todo',ctDate:($('#cxDevCtDate')||{}).value||'',ctStart:($('#cxDevCtStart')||{}).value||''},
-    text:$('#cxText').value,checks,sup,maskBill:!!($('#cxMaskBill')&&$('#cxMaskBill').checked),nd:$('#cxNd').value,nt:$('#cxNt').value.trim()};
+    text:$('#cxText').value,checks,sup,maskBill:!!($('#cxMaskBill')&&$('#cxMaskBill').checked),
+    maskInfo:{kind:segv('mkk')||'',prod:(($('#cxMaskProd')||{}).value||'').trim(),size:(($('#cxMaskSize')||{}).value||'').trim()},nd:$('#cxNd').value,nt:$('#cxNt').value.trim()};
 }
 const draftKey=pid=>chartUI.edit?'e:'+chartUI.edit:pid;
 /* 지금 화면의 입력칸은 '그려질 때의 환자(formKey)' 몫 — 환자를 바꾼 뒤 읽어도 다른 환자에게 섞이지 않게 */
@@ -8086,9 +8265,13 @@ async function chartSaveNote(){
   if(chartUI.edit&&!ed)return;
   const wantMask=f.kind==='sup'&&!!f.sup.mask&&f.maskBill;
   const prevLink=ed&&ed.sup?ed.sup.maskBill||null:null;
+  /* 😷 마스크 종류(v2026.12.05.13): 마스크를 지급한 기록에 종류 · 제품 · 규격을 같이 적는다. 공단 청구분이면 종류가 꼭 있어야 한다(청구 화면의 소모품구분) */
+  const mkInfo=(f.kind==='sup'&&f.sup.mask&&f.maskInfo&&(maskKindOk(f.maskInfo.kind)||f.maskInfo.prod||f.maskInfo.size))?{kind:maskKindOk(f.maskInfo.kind)?f.maskInfo.kind:'',prod:f.maskInfo.prod||'',size:f.maskInfo.size||''}:null;
+  if(wantMask&&!(mkInfo&&mkInfo.kind)){showMsg('😷 마스크 종류',"공단 청구분 마스크는 종류(코형 · 콧구멍형 · 안면형)를 골라 주세요.\n공단 청구 화면의 '소모품구분'에 넣는 값입니다.");return;}
+  f.maskMeta=mkInfo;
   if(ed){
     const same=ed.date===f.date&&(ed.by||'')===f.by&&ed.via===f.via&&ed.kind===f.kind&&ed.text===f.text&&JSON.stringify(ed.kind==='chk'?ed.checks||{}:{})===JSON.stringify(f.kind==='chk'?f.checks:{})
-      &&JSON.stringify(ed.kind==='sup'?(ed.sup&&ed.sup.items)||{}:{})===JSON.stringify(f.kind==='sup'?f.sup:{})&&!!prevLink===wantMask&&(!wantMask||prevLink===f.date.slice(0,7))
+      &&JSON.stringify(ed.kind==='sup'?(ed.sup&&ed.sup.items)||{}:{})===JSON.stringify(f.kind==='sup'?f.sup:{})&&JSON.stringify((ed.kind==='sup'&&ed.sup&&ed.sup.mask)||null)===JSON.stringify(mkInfo)&&!!prevLink===wantMask&&(!wantMask||prevLink===f.date.slice(0,7))
       &&(ed.next?ed.next.date:'')===f.nd&&(ed.next?ed.next.text:'')===f.nt;
     if(same){showMsg('바뀐 것 없음','고친 내용이 없습니다.');return;}
   }
@@ -8126,6 +8309,14 @@ async function chartSaveNote(){
     }
     f.maskLinked=null;
     if(wantMask)f.maskLinked=(prevLink&&prevLink===f.date.slice(0,7))?prevLink:await maskLink(p,f.date);
+    if(mkInfo){   /* 환자의 마스크(다음에 미리 고름)와 그 달 청구의 소모품구분에 적는다 */
+      let ch=false;
+      if(mkInfo.kind&&p.maskKind!==mkInfo.kind){p.maskKind=mkInfo.kind;ch=true;}
+      if(mkInfo.prod&&p.maskType!==mkInfo.prod){p.maskType=mkInfo.prod;ch=true;}
+      if(mkInfo.size&&p.maskSize!==mkInfo.size){p.maskSize=mkInfo.size;ch=true;}
+      if(f.maskLinked)maskMonthSet(p,f.maskLinked,mkInfo);
+      if(ch){histTag('😷 소모품 기록');histEffNext=f.date;}
+    }
     if(prevLink&&f.maskLinked!==prevLink)showMsg('월별 청구 마스크',`${Number(prevLink.slice(5))}월 월별 청구의 '마스크' 체크는 그대로 두었습니다.\n빼야 하면 📅 월별 청구에서 끄세요.`);
     if(ed){noteApplyEdit(ed,f,whoNow()||f.by,at);chartDrafts.delete('e:'+ed.id);chartUI.edit=null;}
     else{const nn=noteNew(p.id,f,at);
@@ -8319,7 +8510,9 @@ function renderChart0(){
   if(chartUI.edit&&!ed)chartUI.edit=null;
   const dft=chartDrafts.get(draftKey(p.id))||(ed?{date:ed.date,by:ed.by||'',via:ed.via,kind:ed.kind,text:ed.text,trip:{dep:(ed.trip&&ed.trip.dep)||'',arr:(ed.trip&&ed.trip.arr)||''},checks:{...(ed.checks||{})},nd:ed.next?ed.next.date:'',nt:ed.next?ed.next.text:''}
     :{rx:{type:((!p.passDate&&(p.adaptJudge||/통과/.test(p.adaptStatus||'')))||p.passDateEst)?'pass':'press',to:'',end:''},trip:{dep:'',arr:''},dev:{type:'swap',why:'fault',sn:'',model:'',mfgYm:'',symptom:'',send:'',temp:false,ct:'todo',ctDate:'',ctStart:''},date:today,by:whoNow(),via:(()=>{try{const v=localStorage.getItem(LASTVIA_KEY);return VIA_KO[v]?v:'phone';}catch(e){return 'phone';}})(),kind:'con',text:'',checks:{},sup:{},maskBill:true,nd:'',nt:''});
-  if(ed&&!chartDrafts.get(draftKey(p.id))){dft.sup={...((ed.sup&&ed.sup.items)||{})};dft.maskBill=!!(ed.sup&&ed.sup.maskBill);}
+  if(ed&&!chartDrafts.get(draftKey(p.id))){dft.sup={...((ed.sup&&ed.sup.items)||{})};dft.maskBill=!!(ed.sup&&ed.sup.maskBill);dft.maskInfo=(ed.sup&&ed.sup.mask)?{...ed.sup.mask}:null;}
+  /* 😷 마스크 종류 칸의 처음 값: 쓰다 만 것 → (고칠 때) 그 기록의 것 → 환자의 마스크(정한 종류, 없으면 이름에서 어림) */
+  const mk0=(dft.maskInfo&&(dft.maskInfo.kind||dft.maskInfo.prod||dft.maskInfo.size))?{...dft.maskInfo}:(()=>{const m=maskOf(p,{});return {kind:m.kind||m.guess,prod:m.prod,size:m.size,guessed:!m.kind&&!!m.guess};})();
   const byOpts=[...new Set([...userList(),...(dft.by?[dft.by]:[])])];
   const maskYm=String(dft.date||today).slice(0,7),dvd=dft.dev||{};
   const seg=(g,opts,v)=>`<span class="cx-seg2" data-g="${g}">${opts.map(([k,l])=>`<button type="button" data-v="${k}" class="${k===v?'on':''}">${l}</button>`).join('')}</span>`;
@@ -8364,6 +8557,8 @@ function renderChart0(){
         <div class="hint" id="cxDevHint"></div></div>`}
       <div class="cx-supbox${dft.kind==='sup'?'':' hidden'}" id="cxSup"><div class="t">지급한 소모품 (개수)</div>
         ${SUP_ITEMS.map(([k,l])=>{const on=dft.sup&&dft.sup[k];return `<label><input type="checkbox" data-sup="${k}" ${on?'checked':''}>${l}<input type="number" min="1" max="99" data-supq="${k}" value="${on?Number(dft.sup[k])||1:1}" class="q"></label>`;}).join('')}
+        <div class="mkrow${dft.sup&&dft.sup.mask?'':' hidden'}" id="cxMaskRow"><b>마스크 종류</b>${seg('mkk',MASK_KINDS.map(x=>[x[0],x[1]]),mk0.kind||'')}<input id="cxMaskProd" value="${esc(mk0.prod||'')}" placeholder="제품 이름 (선택)" style="width:8.5rem" title="마스크 제품 이름 — 예: 카라나잘"><input id="cxMaskSize" value="${esc(mk0.size||'')}" placeholder="규격" style="width:4rem" title="마스크 규격(사이즈) — 예: M">
+          <div class="hint">공단 청구 화면의 <b>소모품구분</b>에 넣는 값입니다(코형 · 콧구멍형 · 안면형).${(!maskKindOk(p.maskKind)&&mk0.kind&&mk0.kind===maskKindGuess(mk0.prod)&&!(ed&&ed.sup&&ed.sup.mask&&ed.sup.mask.kind))?` <span style="color:#b45309">'${esc(mk0.prod)}'에서 어림해 골라 두었습니다 — 맞는지 봐 주세요.</span>`:''}</div></div>
         <label class="mb${dft.sup&&dft.sup.mask?'':' off'}" id="cxMaskBillBox"><input type="checkbox" id="cxMaskBill" ${dft.maskBill?'checked':''}>😷 마스크를 <b>공단 청구분(연 1회)</b>으로 — 저장하면 <b id="cxMaskYm">${Number(maskYm.slice(5))}월</b> 📅 월별 청구 '마스크' 칸에 체크</label></div>
       <textarea id="cxText" placeholder="내용 (자유롭게) — Ctrl+Enter 저장">${esc(dft.text)}</textarea>
       <div class="cx-frow" style="margin-top:8px;margin-bottom:6px"><label>다음 할 일</label><input type="date" id="cxNd" value="${esc(dft.nd)}" style="width:9.5rem">
@@ -8383,7 +8578,7 @@ function renderChart0(){
       <td>${!rent.length?'<span class="hint">—</span>':cl.length===rent.length?`<span class="badge b20">✓ ${cl[0].slice(5).replace('-','.')}</span>`:`<span class="badge" style="background:#fff3e0;color:var(--amber)">대기</span>`}</td>
       <td>${card?'<span class="badge card">카드</span>':ca?'<span class="badge b20">✓ 승인</span>':'—'}</td></tr>`;}).join('');
   const todoHtml=td.map(t=>`<div class="cx-todo"><span class="dt${!t.soft&&t.date<today?' over':''}">${t.soft?`${Number(t.date.slice(5,7))}월 중`:t.date.slice(5)}</span>${esc(t.text)}
-      <span class="src">${esc(t.src)}${t.kind==='aw'?` <button class="btn sm" data-act="awEdit" title="순응 통과 판정에 쓰인 연속 30일 사용기간과 4시간 이상 쓴 날수 넣기">⏱ 순응 판정 값 넣기</button>`:!t.nid?'':t.kind==='trip'?` <button class="btn sm" data-act="tripArr" data-nid="${t.nid}" title="돌아온 날(입국심사일) 넣기">✈️ 입국일 넣기</button>`
+      <span class="src">${esc(t.src)}${t.kind==='aw'?` <button class="btn sm" data-act="awEdit" title="순응 통과 판정에 쓰인 연속 30일 사용기간과 4시간 이상 쓴 날수 넣기">⏱ 순응 판정 값 넣기</button>`:t.kind==='ct'?` <button class="btn sm" data-act="ctOpen" title="표준계약서의 계약기간을 보고, 새로 쓴 계약서의 계약 날짜를 적습니다 — 그 달 청구에 계약서를 내라고 서류보관함에 알립니다">📄 새로 쓴 날 적기</button>`:!t.nid?'':t.kind==='trip'?` <button class="btn sm" data-act="tripArr" data-nid="${t.nid}" title="돌아온 날(입국심사일) 넣기">✈️ 입국일 넣기</button>`
         :t.kind==='devSend'?` <button class="btn sm" data-act="devSend" data-nid="${t.nid}" title="고장 난 기기를 수리 업체로 보낸 날 넣기">📦 발송일 넣기</button>`
         :t.kind==='devCt'?` <button class="btn sm" data-act="devCtDoc" data-nid="${t.nid}" title="서류 앱에서 새 S/N으로 표준계약서 만들기">📄 계약서 만들기</button> <button class="btn sm" data-act="devCtDone" data-nid="${t.nid}" title="서류 앱을 쓰지 않고 다시 썼을 때">✓ 다시 씀</button>`
         :t.kind==='devBack'?'':` <button class="btn sm" data-act="done" data-nid="${t.nid}" title="했음으로 표시 (기록은 남음)">✓ 했음</button>`}</span></div>`).join('')||'<div class="hint">할 일이 없습니다.</div>';
@@ -8520,6 +8715,7 @@ $('#tab-chart').addEventListener('click',e=>{
   if(act==='claim'){openClaimView(p.id,0);return;}
   if(act==='editPat'){openPatModal(p.id,'📋 환자 차트 › 정보 고치기');return;}
   if(act==='awEdit'){awDialog(p).then(ok=>{if(ok&&state)renderAll();});return;}
+  if(act==='ctOpen'){chartKeepDraft();ctDialog(p).then(ok=>{if(ok&&state)renderAll();});return;}   /* 📄 표준계약서 계약기간 · 새로 쓴 날(v2026.12.05.14) */
   if(act==='autoEdit'){chartKeepDraft();autoEditOpen(p.id,b.dataset.ed,b.dataset.key||'').then(ok=>{if(ok&&state)renderAll();});return;}   /* ✏️ 자동 기록 줄 고치기(v2026.12.05.4) */
   if(act==='memo'){askModal('📝 특이사항',`${p.name}${p.mgmtCode?' ('+p.mgmtCode+')':''}\n환자 목록·환자 관리·월별 청구의 '비고'와 같은 칸입니다. 바꾸면 왼쪽 기록(변경 이력)에 남습니다.`,p.memo||'').then(v=>{
       if(v==null||!state)return;v=String(v).trim();const q=state.patients.find(x=>x.id===p.id);if(!q||v===(q.memo||''))return;
@@ -8656,6 +8852,7 @@ function chartSupSync(){
   const ae=document.activeElement;
   if(ae&&ae.dataset&&ae.dataset.supq){const c=f.querySelector(`input[data-sup="${ae.dataset.supq}"]`);if(c)c.checked=true;}
   const m=f.querySelector('input[data-sup="mask"]'),box=$('#cxMaskBillBox');if(box)box.classList.toggle('off',!(m&&m.checked));
+  {const row=$('#cxMaskRow');if(row)row.classList.toggle('hidden',!(m&&m.checked));}
   const d=$('#cxDate'),y=$('#cxMaskYm');if(d&&y&&d.value)y.textContent=Number(d.value.slice(5,7))+'월';
 }
 $('#tab-chart').addEventListener('keydown',e=>{
@@ -11568,7 +11765,7 @@ window.__selftest=function(){
       if(xa.length===2&&xa[0].v['구간']===1&&xa[1].v['구간']===2&&xa[0].v['처방전발행일']==='2026-05-15'&&xa[0].v['처방기간종료']==='2026-11-14'&&xa[1].v['처방전발행일']==='2026-11-10'&&xa[1].v['처방기간시작']==='2026-11-10'&&xa[1].v['사용기간시작']==='2026-11-10'
         &&xa[0].v['청구단계']==='순응후'&&xa[0].v['주민번호']==='600101-1000001'&&xa[0].v['처방압력']==='4-20'&&xa[0].v['사업자등록번호']==='123-45-67890'&&xa[1].warn.includes('새 처방전의 첫 청구')
         &&xa.every(x=>x.v['구입총액']===x.v['기기계약금액']&&x.v['구입총액']===x.v['본인부담총액']+x.v['공단부담총액']&&x.v['기기계약금액']===x.v['기기본인부담']+x.v['기기공단부담']&&x.v['현금영수증합계금액']===x.v['본인부담총액']))ok18++;else console.warn('FAIL18-7',X);
-      if(aoa[0].length===63&&aoa[0][0]==='청구월'&&col('현금영수증합계금액')===60&&aoa.length===X.out.length+1&&typeof aoa[1][col('구입총액')]==='number'&&typeof aoa[1][col('주민번호')]==='string'&&aoa[1][col('청구일수')]===null&&aoa[1][col('진료구분')]===''
+      if(aoa[0].length===64&&aoa[0][0]==='청구월'&&col('현금영수증합계금액')===60&&col('내부번호')===62&&col('소모품구분')===63&&aoa.length===X.out.length+1&&typeof aoa[1][col('구입총액')]==='number'&&typeof aoa[1][col('주민번호')]==='string'&&aoa[1][col('청구일수')]===null&&aoa[1][col('진료구분')]===''
         &&X.hold.some(x=>x.p.id==='C'&&x.why.some(w=>/새 처방전이 시작했는데/.test(w)))&&X.hold.some(x=>x.p.id==='B'&&x.why.some(w=>/전자세금계산서/.test(w)))&&X.out.filter(x=>x.p.id==='D').length===1&&X.hold.filter(x=>x.p.id==='D').length===1
         &&X.skip.some(x=>x.p.id==='M'&&x.g==='mc')&&!X.out.some(x=>x.p.id==='M')&&xs&&xs.v['보험자격']==='차상위'&&xs.v['본인부담총액']===0&&xs.v['공단부담총액']===xs.v['구입총액']&&xs.v['현금영수증합계금액']===null)ok18++;else console.warn('FAIL18-8',aoa[0].length,X.hold,X.skip,xs);
       /* 9: 청구 완료한 건은 기본으로 빠지고, [청구 완료한 건도 넣기]로 당시 값 그대로 · 해외 구간은 줄이 없고 예외기간에 적힘 */
@@ -12035,8 +12232,72 @@ window.__selftest=function(){
     }catch(e){console.warn('FAIL29-x',e);}
     finally{state=saved;}
   }
+  /* ── 😷 마스크 종류(공단 화면의 소모품구분): 코형 · 콧구멍형 · 안면형 (v2026.12.05.13) ── */
+  let ok30=0;
+  {
+    const saved=state;
+    try{
+      const mk=o=>({name:'시험'+o.id,mgmtCode:'K'+o.id,rrn:'6001011000001',phone:'01000000000',docName:'가의사',docLicense:'12345',branch:'창원중부지사',device:'자동형',payMethod:'cash',model:'프리즈마 SMART',mfgYm:'2025-03',sn:'SN-'+o.id,pressure:'4-20',
+        rentStart:'2026-01-10',passDate:'2026-03-20',rxStart:'2026-06-01',rxEnd:'2027-05-31',insureType:'IB',...o});
+      const ap=n=>({taxApprove:'20261130'+String(n).padStart(16,'0'),taxDate:'2026-11-30',cashApprove:'M'+String(n).padStart(8,'0'),cashDate:'2026-11-30'});
+      state={settings:{prices,labs:{chart:true,claimx:true},users:[],rule2h:{enabled:false},claim:{sickCode:'G4730',sickName:'수면무호흡',hospCode:'38000001',hospName:'가의원',specialty:'이비인후과'},supplier:{name:'주식회사 숨길',regno:'1234567890'}},
+        months:{'2026-11':{A:{...ap(1),mask:true,avgMin:300,maskItem:'마스크(기본형)',maskSpec:'M'},B:{...ap(2),mask:true,avgMin:300},C:{...ap(3),mask:true,avgMin:300,maskKind:'facial',maskProd:'조이스 풀페이스'},D:{...ap(4),avgMin:300}}},notes:[],hist:[],devices:[],devLogs:[],
+        patients:[mk({id:'A',maskKind:'nasal',maskType:'카라나잘'}),mk({id:'B',maskType:'카라나잘'}),mk({id:'C',maskKind:'nasal',maskType:'카라나잘',maskSize:'S'}),mk({id:'D'})]};
+      const [A,B,C,D]=state.patients,O=id=>getOv('2026-11',id);
+      /* 1: 이름에서 어림 — 나잘 = 코형 · 필로우 = 콧구멍형 · 풀페이스 = 안면형 · 모르는 이름과 빈 글은 어림하지 않는다 */
+      if(maskKindGuess('카라나잘')==='nasal'&&maskKindGuess('JOYCEone Nasal M')==='nasal'&&maskKindGuess('필로우 S')==='pillow'&&maskKindGuess('JOYCE Full Face')==='facial'&&maskKindGuess('풀페이스')==='facial'&&maskKindGuess('CARA')===''&&maskKindGuess('')===''
+        &&maskKindFull('nasal')==='코형 마스크(Nasal)'&&maskKindFull('pillow')==='콧구멍형 마스크(Pillow)'&&maskKindFull('facial')==='안면형 마스크(Facial)'&&maskKindFull('x')===''&&maskKindKo('facial')==='안면형')ok30++;else console.warn('FAIL30-1');
+      /* 2: 그 달 청구의 마스크 — 종류는 그 달에 정한 것 → 환자의 것, 어림은 정한 것이 없을 때만 · 제품은 그 달에 적은 것 → LMTS 품목 → 환자의 것 · 규격 */
+      const a=maskOf(A,O('A')),b=maskOf(B,O('B')),c=maskOf(C,O('C')),d=maskOf(D,O('D'));
+      if(a.kind==='nasal'&&a.src==='patient'&&!a.guess&&a.prod==='마스크(기본형)'&&a.size==='M'&&b.kind===''&&b.guess==='nasal'&&b.prod==='카라나잘'&&c.kind==='facial'&&c.src==='month'&&c.prod==='조이스 풀페이스'&&c.size==='S'&&d.kind===''&&d.guess===''&&d.prod==='')ok30++;else console.warn('FAIL30-2',a,b,c,d);
+      /* 3: 내보내기 — 맨 끝 열 '소모품구분'에 공단 화면의 글 그대로 · 어림만 있는 줄은 빈 칸 + 알림 · 마스크가 없는 줄은 빈 칸 */
+      const X=claimxBuild('2026-11'),V=id=>(X.out.find(x=>x.p.id===id)||{v:{},warn:[]}),aoa=claimxAoa(X);
+      if(aoa[0][aoa[0].length-1]==='소모품구분'&&V('A').v['소모품구분']==='코형 마스크(Nasal)'&&V('A').v['마스크제품']==='마스크(기본형)'&&!V('A').warn.some(x=>/소모품구분/.test(x))
+        &&V('B').v['소모품구분']===''&&V('B').warn.some(x=>/마스크 종류\(소모품구분\) 없음/.test(x))&&V('C').v['소모품구분']==='안면형 마스크(Facial)'&&V('C').v['마스크제품']==='조이스 풀페이스'&&V('D').v['소모품구분']===''&&!V('D').warn.some(x=>/소모품구분/.test(x)))ok30++;else console.warn('FAIL30-3',V('A').v,V('B'),V('C').v,X.hold);
+      /* 4: 그 달에 적기 — 종류 · 제품(LMTS 품목과 같으면 따로 안 적음) · 규격 · 공단 청구를 끝낸 달은 그대로 */
+      const r1=maskMonthSet(B,'2026-11',{kind:'pillow',prod:'카라필로우',size:'M'}),oB=O('B');
+      const r2=maskMonthSet(A,'2026-11',{kind:'nasal',prod:'마스크(기본형)',size:'M'}),oA=O('A');
+      state.months['2026-11'].D={...O('D'),mask:true,claimed:'2026-12-01'};const r3=maskMonthSet(D,'2026-11',{kind:'nasal',prod:'x',size:''});
+      if(r1&&oB.maskKind==='pillow'&&oB.maskProd==='카라필로우'&&oB.maskSize==='M'&&maskOf(B,oB).kind==='pillow'&&r2&&!oA.maskProd&&!oA.maskSize&&r3===false&&!O('D').maskKind)ok30++;else console.warn('FAIL30-4',r1,oB,r2,oA,r3,O('D'));
+      /* 5: 자료 누락 · 소모품 기록의 글 */
+      const row=id=>monthRows('2026-11').find(x=>x.p.id===id),E=mk({id:'E'});state.patients.push(E);state.months['2026-11'].E={mask:true,avgMin:300};
+      const mE=todoOf(row('E')).miss||[],mA=todoOf(row('A')).miss||[];
+      if(mE.some(x=>/마스크 종류/.test(x))&&!mA.some(x=>/마스크 종류/.test(x))&&supTxt({items:{mask:1,filter:2},mask:{kind:'nasal',prod:'카라나잘',size:'M'}})==='😷 마스크 (코형 · 카라나잘 · M) · 필터 2개'&&supTxt({items:{mask:1}})==='😷 마스크')ok30++;else console.warn('FAIL30-5',mE,mA,supTxt({items:{mask:1,filter:2},mask:{kind:'nasal',prod:'카라나잘',size:'M'}}));
+    }catch(e){console.warn('FAIL30-x',e);}
+    finally{state=saved;}
+  }
+  /* ── 📄 표준계약서의 계약기간(5년) · 끝나서 새로 쓴 계약서 (v2026.12.05.14) ── */
+  let ok31=0;
+  {
+    const saved=state;
+    try{
+      const mk=o=>({name:'시험'+o.id,mgmtCode:'T'+o.id,rrn:'6001011000001',device:'자동형',payMethod:'cash',insureType:'IB',pressure:'4-20',rentStart:'2021-08-20',passDate:'2021-11-12',rxStart:'2026-06-01',rxEnd:'2027-05-31',...o});
+      state={settings:{prices,labs:{docbox:true},users:[],rule2h:{enabled:false},contractYears:5},months:{},notes:[],hist:[],devices:[],devLogs:[],
+        patients:[mk({id:'A'}),mk({id:'B',ctRenews:[{date:'2026-11-12',at:'2026-11-12'}]}),mk({id:'N',rentStart:'2026-10-01',passDate:null,rxStart:'2026-10-01',rxEnd:'2026-12-29'}),mk({id:'E',passDateEst:true}),mk({id:'C',ctEnd:'2026-12-31'}),mk({id:'R',rentEnd:'2026-06-30'})]};
+      const [A,B,N,E,C,R]=state.patients,T='2026-11-20',td=q=>chartTodos(q,[],T).filter(t=>t.kind==='ct');
+      /* 1: 계약기간 — 처음 계약일부터 5년(끝 = 5년 뒤 전날 · 순응 통과로 다시 써도 그대로) · 새로 쓴 날이 있으면 그날부터 · 계약시작일이 없거나 어림값이면 없음 · 종료일을 다르게 쓴 것
+            · 서류 앱에 보내는 순응 후 계약서의 종료일 = 기존 계약서의 종료일(이미 끝난 계약기간이면 보내지 않는다) · 순응 전 서류에는 보내지 않는다 */
+      const a=ctNow(A),b=ctNow(B),c=ctNow(C);
+      if(a&&a.start==='2021-08-20'&&a.end==='2026-08-19'&&a.src==='first'&&b&&b.start==='2026-11-12'&&b.end==='2031-11-11'&&b.src==='renew'&&ctNow(N).end==='2031-09-30'&&ctNow(E).end==='2026-08-19'&&ctNow(mk({id:'X',rentStartEst:true}))===null&&ctNow(mk({id:'Y',rentStart:null}))===null&&c.end==='2026-12-31'&&ctEndDefault('2024-02-29')==='2029-02-28'
+        &&docsPayload(A,{phase:'post',rxDate:'2026-11-12'}).contractEnd==='2026-08-19'===false&&docsPayload(N,{phase:'post',rxDate:'2026-12-20'}).contractEnd==='2031-09-30'&&docsPayload(N,{phase:'pre'}).contractEnd===undefined)ok31++;else console.warn('FAIL31-1',a,b,c,ctEndDefault('2024-02-29'));
+      /* 2: 할 일 — 끝났거나 60일 안이면 알림 · 새로 쓴 날을 적으면 사라짐 · 계약한 지 얼마 안 된 환자 · 반납한 환자는 알리지 않음 */
+      const ta=td(A),tc=td(C);
+      if(ta.length===1&&/끝남/.test(ta[0].text)&&/93일 지남/.test(ta[0].text)&&td(B).length===0&&td(N).length===0&&td(E).length===1&&td(R).length===0&&tc.length===1&&/D-41/.test(tc[0].text))ok31++;else console.warn('FAIL31-2',ta,tc,td(B),td(R));
+      /* 3: 서류보관함에 알림 — 새로 쓴 계약서의 계약 날짜가 든 달의 청구에만 ct=1 · 그 앞 · 뒤 달과 새로 쓰지 않은 환자는 0(처방전 갱신 · 압력 변경에는 내지 않는다) */
+      const U=(q,ym)=>calcPatientMonth(q,ym,getOv(ym,q.id)).units,H=(q,ym)=>docboxClaimHints(q,U(q,ym)[0],ym);
+      const P2=mk({id:'P2',rxChanges:[{date:'2026-11-10',from:'4-20',to:'6-12'}],rxRenews:[{date:'2026-06-01',end:'2027-05-31',pS:'2025-06-01',pE:'2026-05-31'}]});state.patients.push(P2);
+      if(H(B,'2026-11').ct==='1'&&H(B,'2026-11').dv==='0'&&H(B,'2026-11').cts==='2026-11-12'&&docboxHintQuery(H(B,'2026-11')).includes('&cts=2026-11-12')&&!H(B,'2026-10').cts&&!H(A,'2026-11').cts&&docboxClaimList('2026-11').claims.find(x=>x.i==='B').cts==='2026-11-12'&&H(B,'2026-10').ct==='0'&&H(B,'2026-12').ct==='0'&&H(A,'2026-11').ct==='0'&&U(P2,'2026-11').length===2&&docboxClaimHints(P2,U(P2,'2026-11')[1],'2026-11').ct==='0'&&H(P2,'2026-06').ct==='0'&&!!ctRenewIn(B,'2026-11-01','2026-11-30')&&!ctRenewIn(B,'2026-12-01','2026-12-31'))ok31++;else console.warn('FAIL31-3',H(B,'2026-11'),H(B,'2026-10'),H(A,'2026-11'),H(P2,'2026-06'));
+      /* 4: 계약기간(년)을 설정에서 바꾸면 그대로 따른다 · 0 · 빈 값 · 이상한 값이면 기능이 꺼진다(알림 · 지난 기록의 줄 · 서류 앱에 보내는 종료일 없음) */
+      state.settings.contractYears=3;const a3=ctNow(A).end;
+      state.settings.contractYears='x';const offX=ctNow(A)===null&&td(A).length===0&&docsPayload(N,{phase:'post',rxDate:'2026-12-20'}).contractEnd===undefined&&!chartAutoItems(A).some(x=>x.ed==='ctr');
+      state.settings.contractYears=0;const off0=ctNow(A)===null&&ctYears()===0;delete state.settings.contractYears;const offU=ctNow(A)===null;
+      state.settings.contractYears=5;
+      if(a3==='2024-08-19'&&offX&&off0&&offU&&ctYears()===5&&ctNow(A).end==='2026-08-19')ok31++;else console.warn('FAIL31-4',a3,offX,off0,offU);
+    }catch(e){console.warn('FAIL31-x',e);}
+    finally{state=saved;}
+  }
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/7 · 압력 변경 처방기간 ${ok26}/8 · 서류함 평균시간 ${ok27}/5 · 잠긴 달 평균시간 ${ok28}/5 · 통과 첫 청구 계약서 ${ok29}/2 · 문자 ${ok15}/13`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/7 · 압력 변경 처방기간 ${ok26}/8 · 서류함 평균시간 ${ok27}/5 · 잠긴 달 평균시간 ${ok28}/5 · 통과 첫 청구 계약서 ${ok29}/2 · 마스크 종류 ${ok30}/5 · 계약기간 ${ok31}/4 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };

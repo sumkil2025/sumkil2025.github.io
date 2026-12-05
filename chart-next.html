@@ -877,7 +877,7 @@
       <div class="setrow"><label>마스크 본인(건강보험 20%)</label><input type="number" id="set_p_maskBonin"></div>
       <div class="setrow"><label>마스크 품목명</label><input id="set_maskItem"></div>
       <div class="setrow"><label>마스크 규격</label><input id="set_maskSpec"></div>
-      <div class="setrow"><label title="순응 후 새로 쓰는 표준계약서의 계약기간 — 이 기간이 끝나기 60일 전부터 환자 차트의 할 일에 알립니다">표준계약서 계약기간(년)</label><input type="number" id="set_contractYears" min="1" max="20"></div>
+      <div class="setrow"><label title="표준계약서의 계약기간(처음 계약일부터) — 끝나기 60일 전부터 환자 차트의 할 일에 알리고, 순응 후 · 기기 교체로 다시 쓰는 계약서의 종료일을 서류 앱에 채웁니다. 0 이면 이 기능을 쓰지 않습니다">표준계약서 계약기간(년 · 0 = 안 씀)</label><input type="number" id="set_contractYears" min="0" max="20"></div>
     </div>
     <div class="card">
       <h2>급여 규정 <small>순응 후 월평균 사용시간 (고시 2024.1.1 시행)</small></h2>
@@ -986,7 +986,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.16';
+const APP_VERSION='2026.12.05.17';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -1465,7 +1465,7 @@ function freshState(){
       /* 순응 후 월평균 사용시간 규정 (고시 2024.1.1) */
       rule2h:{enabled:true,minMinutes:120,exemptAge:12},
       doctors:[{name:'오정호',license:'105476',specNo:'4005'}],
-      maskItem:'마스크(기본형)',maskSpec:'',cashIdSrc:'phone',autolock:20,contractYears:5,
+      maskItem:'마스크(기본형)',maskSpec:'',cashIdSrc:'phone',autolock:20,
       /* 🧪 실험실 (업체마다 따로 켜고 끔, 2026-11-08) · 기록 담당자 이름 목록 */
       labs:{chart:true,dev:true}, users:[]
     },
@@ -1501,7 +1501,8 @@ function ensureDefaults(){
     for(const p of (state.patients||[]))if(p.passDate&&(!p.rxStart||p.rxStart===p.rentStart)&&(p.rxStart||'')<p.passDate)p.rxStart=p.passDate;
     s.rxStartMigrated=true;
   }
-  for(const k of['maskItem','maskSpec','cashIdSrc','autolock','contractYears'])if(s[k]===undefined)s[k]=d[k];
+  for(const k of['maskItem','maskSpec','cashIdSrc','autolock'])if(s[k]===undefined)s[k]=d[k];
+  if(s.contractYears===undefined)s.contractYears=/숨길/.test(String((s.supplier&&s.supplier.name)||''))?5:0;   /* 📄 표준계약서 계약기간 알림 — 숨길만 처음부터 5년, 그 밖은 꺼 둠(v2026.12.05.17) */
   s.labs={...d.labs,...(s.labs||{})};
   s.users=Array.isArray(s.users)?s.users:[];
   state.months=state.months||{};state.patients=state.patients||[];
@@ -3050,11 +3051,13 @@ function maskAsk(p,ym){
    (v2026.12.05.14 · .15 는 순응통과일부터 셌다 — 틀린 풀이였다.)
    공단 화면의 업체계약기간(엑셀 `업체계약기간시작/종료`)은 이것과 따로다 — 처방기간을 따른다(자동입력 쪽 실제 화면 22건 · 사용자 확인). 여기서 바꾸지 않는다.
    p.ctRenews=[{date 새 계약서의 계약 날짜(계약기간 시작일),end? 다르게 쓴 종료일,at}] · p.ctEnd = 순응 후 처음 계약서의 종료일을 다르게 썼을 때만 ═══ */
-const ctYears=()=>{const n=Number((state&&state.settings&&state.settings.contractYears)||5);return (Number.isFinite(n)&&n>=1&&n<=20)?Math.round(n):5;};
+/* 년수(v2026.12.05.17): 설정에 적은 값 1~20. **0 · 빈 값 · 이상한 값이면 이 기능 전체가 꺼진다**(알림 · 줄 · 서류 앱에 보내는 종료일 모두) — 정식 주소는 다른 업체도 쓰고,
+   계약기간을 5년으로 쓰는 것은 숨길의 방식이라 처음 값은 업체명에 '숨길'이 든 곳만 5, 그 밖은 0(끔)이다(loadState 의 처음 값 채우기). 설정 › 표준계약서 계약기간(년)에서 바꾼다 */
+const ctYears=()=>{const n=Number(state&&state.settings&&state.settings.contractYears);return (Number.isFinite(n)&&n>=1&&n<=20)?Math.round(n):0;};
 const ctEndDefault=start=>{const d=pd(start);d.setFullYear(d.getFullYear()+ctYears());d.setDate(d.getDate()-1);return fd(d);};
 const ctRenewsOf=p=>(Array.isArray(p&&p.ctRenews)?p.ctRenews.filter(x=>x&&isYmd(x.date)):[]).slice().sort((a,b)=>a.date<b.date?-1:1);
 function ctNow(p){
-  if(!p||!isYmd(p.rentStart)||p.rentStartEst)return null;
+  if(!ctYears()||!p||!isYmd(p.rentStart)||p.rentStartEst)return null;
   const rn=ctRenewsOf(p).filter(x=>x.date>p.rentStart),last=rn[rn.length-1]||null;
   const start=last?last.date:p.rentStart;   /* 계약기간을 세기 시작한 날 — 처음 계약일, 또는 계약기간이 끝나 새로 쓴 날 */
   const end=last?(isYmd(last.end)&&last.end>last.date?last.end:ctEndDefault(start)):((isYmd(p.ctEnd)&&p.ctEnd>start)?p.ctEnd:ctEndDefault(start));
@@ -3072,7 +3075,7 @@ function ctDialog(p0){
       const cn=ctNow(p),rn=ctRenewsOf(p),left=cn?diffDays(today,cn.end):null;
       $('#dlgHost').innerHTML=`<div class="modalBack" id="ctBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:600px;max-width:96vw">
         <h3>📄 표준계약서 — ${esc(p.name)}${p.mgmtCode?` <span class="hint" style="font-weight:400">${esc(p.mgmtCode)}</span>`:''}</h3>
-        ${!cn?`<div class="hint" style="line-height:1.7">계약시작일이 없거나 어림값이라 계약기간을 셀 수 없습니다 — 먼저 환자 정보의 계약시작일을 확인해 주세요.</div>`
+        ${!cn?`<div class="hint" style="line-height:1.7">${ctYears()?'계약시작일이 없거나 어림값이라 계약기간을 셀 수 없습니다 — 먼저 환자 정보의 계약시작일을 확인해 주세요.':'표준계약서 계약기간을 쓰지 않도록 되어 있습니다 — ⚙️ 설정 › 표준계약서 계약기간(년)에 년수를 넣으면 켜집니다.'}</div>`
         :`<div class="hint" style="margin-bottom:10px;line-height:1.7">표준계약서를 공단에 내는 때: 계약한 달 · 순응 통과 뒤 첫 청구 · 기기 교체로 다시 쓴 때 · <b>계약기간이 끝나 새로 쓴 때</b>.<br>처방전 갱신 · 압력 변경에는 내지 않습니다. 새로 쓴 날을 적으면 <b>그 달 청구에 계약서를 내라고 서류보관함에 알립니다.</b></div>
         <div style="padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;line-height:1.8;font-size:.86rem">
           <b>지금 계약기간</b> — <b>${esc(cn.start)} ~ ${esc(cn.end)}</b> <span class="hint">(${cn.src==='first'?'처음 계약일부터':'계약기간이 끝나 새로 쓴 날부터'} ${ctYears()}년)</span>
@@ -12071,7 +12074,7 @@ window.__selftest=function(){
       /* 7: 자동 줄에 고칠 자리 표시 — 계약 · 순응 · 처방 · 재처방 · 해외 줄에만, 청구 · 변경 줄에는 없음 */
       Ss.rxChanges=[{date:'2026-11-10',from:'4-20',to:'6-12'}];state.months['2026-11'].V={trips:[{dep:'2026-11-05',arr:'2026-11-12'}],claimed:'2026-12-01'};Ee.rentEnd='2026-11-30';
       const eds=q=>chartAutoItems(q).filter(x=>x.ed).map(x=>x.ed+(x.key?':'+x.key:'')).sort().join(' '),noEd=chartAutoItems(Vv).filter(x=>!x.ed).map(x=>x.lab);
-      if(eds(Ss)==='ctr:base pass rent rxc:2026-11-10 rxper'&&eds(Ee)==='ctr:base pass rent rentEnd rxper'&&eds(Vv)==='ctr:base pass rent rxper trip:2026-11-05|2026-11-12'&&noEd.includes('청구')&&eds(Rr)==='ctr:base rent')ok24++;else console.warn('FAIL24-7',eds(Ss),eds(Ee),eds(Vv),noEd,eds(Rr));
+      if(eds(Ss)==='pass rent rxc:2026-11-10 rxper'&&eds(Ee)==='pass rent rentEnd rxper'&&eds(Vv)==='pass rent rxper trip:2026-11-05|2026-11-12'&&noEd.includes('청구')&&eds(Rr)==='rent')ok24++;else console.warn('FAIL24-7',eds(Ss),eds(Ee),eds(Vv),noEd,eds(Rr));
     }catch(e){console.warn('FAIL24-x',e);}
     finally{state=saved;}
   }
@@ -12284,9 +12287,12 @@ window.__selftest=function(){
       const U=(q,ym)=>calcPatientMonth(q,ym,getOv(ym,q.id)).units,H=(q,ym)=>docboxClaimHints(q,U(q,ym)[0],ym);
       const P2=mk({id:'P2',rxChanges:[{date:'2026-11-10',from:'4-20',to:'6-12'}],rxRenews:[{date:'2026-06-01',end:'2027-05-31',pS:'2025-06-01',pE:'2026-05-31'}]});state.patients.push(P2);
       if(H(B,'2026-11').ct==='1'&&H(B,'2026-11').dv==='0'&&H(B,'2026-11').cts==='2026-11-12'&&docboxHintQuery(H(B,'2026-11')).includes('&cts=2026-11-12')&&!H(B,'2026-10').cts&&!H(A,'2026-11').cts&&docboxClaimList('2026-11').claims.find(x=>x.i==='B').cts==='2026-11-12'&&H(B,'2026-10').ct==='0'&&H(B,'2026-12').ct==='0'&&H(A,'2026-11').ct==='0'&&U(P2,'2026-11').length===2&&docboxClaimHints(P2,U(P2,'2026-11')[1],'2026-11').ct==='0'&&H(P2,'2026-06').ct==='0'&&!!ctRenewIn(B,'2026-11-01','2026-11-30')&&!ctRenewIn(B,'2026-12-01','2026-12-31'))ok31++;else console.warn('FAIL31-3',H(B,'2026-11'),H(B,'2026-10'),H(A,'2026-11'),H(P2,'2026-06'));
-      /* 4: 계약기간(년)을 설정에서 바꾸면 그대로 따른다 · 이상한 값은 5년 */
-      state.settings.contractYears=3;const a3=ctNow(A).end;state.settings.contractYears='x';const ax=ctNow(A).end;state.settings.contractYears=5;
-      if(a3==='2024-08-19'&&ax==='2026-08-19'&&ctYears()===5)ok31++;else console.warn('FAIL31-4',a3,ax);
+      /* 4: 계약기간(년)을 설정에서 바꾸면 그대로 따른다 · 0 · 빈 값 · 이상한 값이면 기능이 꺼진다(알림 · 지난 기록의 줄 · 서류 앱에 보내는 종료일 없음) */
+      state.settings.contractYears=3;const a3=ctNow(A).end;
+      state.settings.contractYears='x';const offX=ctNow(A)===null&&td(A).length===0&&docsPayload(N,{phase:'post',rxDate:'2026-12-20'}).contractEnd===undefined&&!chartAutoItems(A).some(x=>x.ed==='ctr');
+      state.settings.contractYears=0;const off0=ctNow(A)===null&&ctYears()===0;delete state.settings.contractYears;const offU=ctNow(A)===null;
+      state.settings.contractYears=5;
+      if(a3==='2024-08-19'&&offX&&off0&&offU&&ctYears()===5&&ctNow(A).end==='2026-08-19')ok31++;else console.warn('FAIL31-4',a3,offX,off0,offU);
     }catch(e){console.warn('FAIL31-x',e);}
     finally{state=saved;}
   }
