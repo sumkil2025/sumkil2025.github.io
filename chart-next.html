@@ -973,7 +973,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.2';
+const APP_VERSION='2026.12.05.3';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -3016,7 +3016,7 @@ $('#patTable').addEventListener('change',e=>{
         const a=await awAsk(p,nv,null);
         if(!state||!state.patients.includes(p))return;
         if(!a){el.value=old||'';finish();return;}
-        if(a!=='skip')awNew=a;
+        awNew=a;
       }
       /* 최초 처방 시작일은 계약시작일을 따라감 (아직 재처방 전이고 수기로 다르게 넣지 않은 경우) */
       if(f==='rentStart'&&(!p.rxStart||p.rxStart===p.rentStart))p.rxStart=nv;
@@ -3441,8 +3441,8 @@ function openPatModal(id,src){
       const a=await awAsk(obj,obj.passDate,{s:$('#f_awS').value,e:$('#f_awE').value,d4:$('#f_aw4').value});
       if(!state)return;
       if(!a){const el=$('#f_awS');if(el)el.focus();return;}
-      if(a!=='skip'){obj.adaptWinStart=a.s;obj.adaptWinEnd=a.e;obj.adaptDays4h=a.d4;
-        {const sI=$('#f_awS'),eI=$('#f_awE'),dI=$('#f_aw4');if(sI)sI.value=a.s;if(eI)eI.value=a.e;if(dI)dI.value=a.d4;}}
+      obj.adaptWinStart=a.s;obj.adaptWinEnd=a.e;obj.adaptDays4h=a.d4;
+      {const sI=$('#f_awS'),eI=$('#f_awE'),dI=$('#f_aw4');if(sI)sI.value=a.s;if(eI)eI.value=a.e;if(dI)dI.value=a.d4;}
     }
     /* 지사 팩스: 🔍 선택값 우선, 지사명이 바뀌었으면 자동 조회 */
     obj.branchFax=$('#f_branch').dataset.fax
@@ -6948,18 +6948,21 @@ function awAskOn(p,passDate,today){
   return diffDays(passDate,today)<=100;
 }
 /* 순응통과일을 적는 세 곳(📋 환자 차트의 ✅ 순응 통과 처방 · ✏️ 환자 수정 창 · 👥 환자 관리 표)에서 값이 비었을 때 저장 전에 띄우는 창
-   → {s,e,d4}(넣음) · 'skip'(지금은 모름 — 비운 채 계속) · null(그만두기 = 저장하지 않고 돌아감). 막지는 않는다 — 통과일을 못 적으면 본인부담 요율이 틀어지기 때문 */
+   → {s,e,d4}(넣음) · null(그만두기 = 저장하지 않고 돌아감).
+   v2026.12.05.3 부터 건너뛸 수 없다(사용자 2026-12-05 "[지금은 모름] 단추를 없애 값 없이는 저장 못 하게" → "네") — awAskOn 에 드는 환자는 값을 넣어야 순응통과일이 저장된다.
+   LMTS 가져오기로 들어오는 순응통과일은 막지 않는다(할 일 · 자료 누락으로 알림) */
 function awAsk(p,passDate,cur){
   return dlgQueue((finish,mark)=>{
     const c=cur||{},s0=isYmd(c.s)?c.s:'',e0=isYmd(c.e)?c.e:'',d0=(c.d4==null||c.d4==='')?'':String(c.d4);
     $('#dlgHost').innerHTML=`<div class="modalBack" id="awqBack" data-mark="${mark}" style="z-index:70"><div class="modal" style="width:560px;max-width:96vw">
       <h3>⏱ 순응 판정 값을 넣어 주세요${p&&p.name?` — ${esc(p.name)}`:''}</h3>
       <div class="hint" style="margin-bottom:10px;line-height:1.7">순응통과일 <b>${esc(passDate)}</b> 을 적는데 <b>연속 30일 사용기간</b>과 <b>4시간 이상 사용일수</b>가 비어 있습니다.<br>
-        <b>통과 뒤 첫 청구</b> 때 공단 화면에 넣는 값이라, 없으면 그 청구를 넣을 수 없습니다. 순응 통과용 사용 보고서나 LMTS 순응중 관리 화면(통과시작일 · 통과종료일 · 4시간사용일)에서 봅니다.</div>
+        <b>통과 뒤 첫 청구</b> 때 공단 화면에 넣는 값이라, 없으면 그 청구를 넣을 수 없습니다. 순응 통과용 사용 보고서나 LMTS 순응중 관리 화면(통과시작일 · 통과종료일 · 4시간사용일)에서 봅니다.<br>
+        <b>이 값을 넣어야 순응통과일이 저장됩니다.</b></div>
       <div class="cx-frow"><label style="min-width:5.4rem">연속 30일</label><input type="date" id="awqS" value="${esc(s0)}" style="width:9.5rem"><span style="margin:0 2px">~</span><input type="date" id="awqE" value="${esc(e0)}" style="width:9.5rem" title="비우면 시작일 + 29일"></div>
       <div class="cx-frow"><label style="min-width:5.4rem">4시간 이상</label><input type="number" id="awq4" min="0" max="30" value="${esc(d0)}" placeholder="예: 24" style="width:5rem"><span class="hint">일</span></div>
       <div id="awqMsg" style="min-height:1.4rem;font-size:.82rem;line-height:1.6;margin-top:4px"></div>
-      <div class="actions" style="flex-wrap:wrap;row-gap:6px"><button class="btn" id="awqCancel" title="저장하지 않고 돌아갑니다">그만두기</button><button class="btn" id="awqSkip" title="순응통과일만 적고, 값은 나중에 환자 차트의 할 일에서 넣습니다">지금은 모름 — 비운 채 계속</button><button class="btn primary" id="awqOk">넣고 계속</button></div></div></div>`;
+      <div class="actions" style="flex-wrap:wrap;row-gap:6px"><button class="btn" id="awqCancel" title="저장하지 않고 돌아갑니다">그만두기</button><button class="btn primary" id="awqOk">넣고 계속</button></div></div></div>`;
     const done=v=>{$('#dlgHost').innerHTML='';finish(v);};
     const sE=$('#awqS'),eE=$('#awqE'),dE=$('#awq4'),msg=$('#awqMsg');
     if(!e0)eE.dataset.auto='1';
@@ -6970,10 +6973,9 @@ function awAsk(p,passDate,cur){
     sE.addEventListener('input',sync);dE.addEventListener('input',sync);eE.addEventListener('input',()=>{eE.dataset.auto='';sync();});
     $('#awqOk').onclick=()=>{
       const r=awRead(sE.value,eE.value,dE.value);
-      if(!r){msg.innerHTML='<div style="color:var(--red)">값을 넣어 주세요. 지금 모르면 [지금은 모름 — 비운 채 계속]을 누르세요.</div>';return;}
+      if(!r){msg.innerHTML='<div style="color:var(--red)">값을 넣어야 순응통과일을 저장할 수 있습니다. 지금 모르면 [그만두기]를 누르고, 보고서를 확인한 뒤 다시 적어 주세요.</div>';return;}
       if(r.err){msg.innerHTML=`<div style="color:var(--red)">${esc(r.err)}</div>`;return;}
       done(r);};
-    $('#awqSkip').onclick=()=>done('skip');
     $('#awqCancel').onclick=()=>done(null);
     $('#awqBack').onclick=e=>{if(e.target.id==='awqBack')done(null);};
     dE.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#awqOk').click();}});
@@ -7053,7 +7055,7 @@ function rxPlan(p,f){
     lines.push(`· 처방 기간: ${p.rxStart||'?'} ~ ${p.rxEnd||'?'} → ${date} ~ ${end}\n   순응기간 처방은 처방 이력으로 남깁니다`);
     if(to&&to!==normP(cur)){const e=addPress();if(e)return {err:e};}
     if(p.adaptJudge&&date<p.adaptJudge)lines.push(`· ⚠️ LMTS 순응판정일 ${p.adaptJudge}보다 앞 날짜입니다 — 처방전 날짜를 확인하세요`);
-    /* ⏱ 순응 판정 값 — 통과 뒤 첫 청구에 공단 화면이 받는 값이라 이 처방과 같이 적는다(비워도 저장은 되고, 할 일 · 빠진 것 · 내보내기가 알린다) */
+    /* ⏱ 순응 판정 값 — 통과 뒤 첫 청구에 공단 화면이 받는 값이라 이 처방과 같이 적는다. 비운 채 저장하려 하면 저장 전에 awAsk 창이 값을 받는다(awAskOn 에 드는 환자 — 건너뛸 수 없음 · v2026.12.05.3). 오래전 통과 · 의료급여처럼 묻지 않는 환자는 아래 ⚠️ 줄만 */
     {const aw=awRead(r.awS,r.awE,r.aw4);
       if(aw&&aw.err)return {err:aw.err};
       if(aw){const c0=awOf(p),same=c0.s===aw.s&&c0.e===aw.e&&c0.d4===aw.d4;
@@ -7415,9 +7417,9 @@ async function chartSaveNote(){
         const a=await awAsk(p,f.date,null);
         if(!state)return;
         if(!a){const el=$('#cxRxAwS');if(el)el.focus();return;}
-        if(a!=='skip'){f.rx.awS=a.s;f.rx.awE=a.e;f.rx.aw4=String(a.d4);
-          {const sI=$('#cxRxAwS'),eI=$('#cxRxAwE'),dI=$('#cxRxAw4');if(sI)sI.value=a.s;if(eI){eI.value=a.e;eI.dataset.auto='';}if(dI)dI.value=a.d4;}
-          rxP=rxPlan(p,f);if(rxP.err){showMsg('💊 처방 확인',rxP.err);return;}}
+        f.rx.awS=a.s;f.rx.awE=a.e;f.rx.aw4=String(a.d4);
+        {const sI=$('#cxRxAwS'),eI=$('#cxRxAwE'),dI=$('#cxRxAw4');if(sI)sI.value=a.s;if(eI){eI.value=a.e;eI.dataset.auto='';}if(dI)dI.value=a.d4;}
+        rxP=rxPlan(p,f);if(rxP.err){showMsg('💊 처방 확인',rxP.err);return;}
       }
       if(!await confirmModal('💊 처방 저장',`${p.name}${p.mgmtCode?' ('+p.mgmtCode+')':''} · ${f.date} ${f.rx&&f.rx.type==='priv'?'개인사용 전환':'처방전'}\n\n${rxP.lines.join('\n')}\n\n이대로 저장할까요?`,'저장'))return;
       if(!state)return;rxP=rxPlan(p,f);if(rxP.err){showMsg('💊 처방 확인',rxP.err);return;}   /* 확인창 사이에 바뀌었을 수 있어 다시 */
