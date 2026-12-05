@@ -981,7 +981,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
  */
 const APP_NAME='항상웃는얼굴숨길이';
 const APP_COPYRIGHT='© 2026 주식회사 숨길';
-const APP_VERSION='2026.12.05.11';
+const APP_VERSION='2026.12.05.12';
 const IS_NEXT=/chart-next/i.test(location.pathname);   /* 시험판 주소(chart-next.html) — 자료는 chart.html과 같음 */
 /* 정식 주소(chart.html — 다른 업체도 쓴다)에는 아직 열지 않는 실험실 기능의 목록: 여기 적힌 것(예: {msg:1})은 시험판 주소와 내 PC(localhost)에서만 보이고 켜진다.
    💬 문자 발송(msg)은 2026-11-22 에 정식에도 열었다(사용자 "열어 줘" — 사무실의 실제 키로 문자가 나가는 것을 본 뒤, v2026.11.22.3). 지금은 목록이 비어 있다.
@@ -2008,6 +2008,9 @@ function renderMonth(){
     const tipG=`임대(공단) ${won(c.rentGong)}원`+(c.mask?` + 마스크 ${won(maskGong)}원`:'');
     const cardEff=(ov.payMethod||p.payMethod)==='card';
     /* 순응 후 월평균 사용시간 미달 → 전액 본인부담 (고시 2시간 규정) — 수동 지정 버튼 */
+    /* ✅ 순응 통과 뒤 첫 청구 표시(v2026.12.05.12 — 사용자 "순응후첫통과 환자들 우리 표시되는거 맞지?"): 두 줄 보기는 아래 줄의 맨 앞, 한 줄 보기는 이름 옆 */
+    const passU=c.units.find(x=>x.kind!=='exc'&&docboxClaimKind(p,x)==='pass');
+    const passB=passU?`<span class="badge b20" title="순응 통과 뒤 첫 청구${multi?` — 구간${passU.k}(${passU.s.slice(5)}~${passU.e.slice(5)})`:''}: 낼 서류가 다릅니다 — 순응 후 처방전 · 순응 후 새로 쓴 표준계약서 · 순응 통과용 사용 보고서 · 이 달 사용 보고서">✅ 통과 첫 청구</span>`:'';
     const pdbx=st=>labOn('docbox')?`<button class="badge tgl noprint pdbx" data-act="docbox" data-id="${p.id}"${st?` style="${st}"`:''} title="서류보관함에서 이 환자(${esc(p.name)}) 열기 — 스캔한 서류를 보고 넣습니다">📁</button>`:'';
     const avgCell=`${c.avgMin!=null?`<b style="color:var(--muted)">평균사용</b> ${hm(c.avgMin)} · `:''}
       ${c.selfFull
@@ -2046,7 +2049,7 @@ function renderMonth(){
        이름 칸에 두면 그 칸이 가장 넓은 줄만큼 넓어져 표가 화면을 넘고(1440 폭에서 1px — 가로 스크롤), 아래 줄의 글 앞에 두면 긴 메모가 한 줄 더 넘어간다.
        겹쳐 놓은 것(position:absolute)은 표의 폭 · 줄 높이 · 줄바꿈을 정하는 데 끼지 않는다. 한 줄 보기는 원래 옆으로 넘겨 보는 표라 이름 옆에 둔다. 실험실의 서류함 연동을 켠 곳에서만 */
     const line2=two?`<tr class="sub${multi?' split':''}"><td class="pdbxc">${pdbx('')}</td><td colspan="10" class="hint" style="white-space:normal;line-height:1.9">
-        ${avgCell} ·
+        ${passB?passB+' · ':''}${avgCell} ·
         <b style="color:var(--muted)">주민</b> ${esc(fmtRRN(p.rrn))||'—'} ·
         <b style="color:var(--muted)">연락처</b> ${esc(fmtPhone(p.phone))||'—'} ·
         <b style="color:var(--muted)">S/N</b> ${snCell} ·
@@ -2074,7 +2077,7 @@ function renderMonth(){
       <td style="text-align:center"><input type="checkbox" ${ov.taxPaid?'checked':''} data-f="taxPaid" data-id="${p.id}" title="공단부담금 입금확인"></td>`;
     return `<tr${multi?' class="split"':''}>
       <td>${i+1}</td>
-      <td><b class="pnm"${labOn('chart')?` data-chart="${p.id}" title="📋 환자 차트 열기"`:''}>${esc(p.name)}</b>${two?'':pdbx('')}${p.rxChangePending?` <span class="badge warn" title="LMTS 고객정보의 설정압력이 ${esc(p.rxChangePending.from||'')} → ${esc(p.rxChangePending.to||'')}로 바뀌었습니다. 압력 변경 처방전이 나온 날짜를 [환자 관리 → 수정 → 재처방 이력]에 넣으면 그날부터 청구가 분리됩니다">압력변경?</span>`:''}${insOf(p).code!=='IB'?` <span class="badge warn" title="보험자격 ${insOf(p).n} — 본인부담 순응중 ${Math.round(insOf(p).pre*100)}% · 순응후 ${Math.round(insOf(p).post*100)}% · 마스크 ${Math.round(insOf(p).mask*100)}%">${insOf(p).n}</span>`:''}${p.rentStart>=mS?' <span class="badge cash" style="background:#e9f9f1;color:var(--green)">신규</span>':''}${c.selfFull?' <span class="badge warn" title="순응 후 월평균 사용시간 2시간 미만 — 요양비 미지급(전액 본인부담)">100%</span>':''}${multi?` <span class="badge split" title="${[c.cut?'순응 단계':'',c.units.some(u=>u.kind==='exc')?'해외 체류':'',c.rxSplit?'재처방(압력 변경)':''].filter(Boolean).join('·')||'순응중·순응후'}로 구간이 나뉘어 청구서·세금계산서·현금영수증을 ${c.units.length}건으로 분리 발행${c.units.some(u=>u.kind==='exc')?' (해외 구간은 현금영수증만)':''}">${c.units.length}건</span>`:''}</td>
+      <td><b class="pnm"${labOn('chart')?` data-chart="${p.id}" title="📋 환자 차트 열기"`:''}>${esc(p.name)}</b>${two?'':pdbx('')}${(two||!passB)?'':' '+passB}${p.rxChangePending?` <span class="badge warn" title="LMTS 고객정보의 설정압력이 ${esc(p.rxChangePending.from||'')} → ${esc(p.rxChangePending.to||'')}로 바뀌었습니다. 압력 변경 처방전이 나온 날짜를 [환자 관리 → 수정 → 재처방 이력]에 넣으면 그날부터 청구가 분리됩니다">압력변경?</span>`:''}${insOf(p).code!=='IB'?` <span class="badge warn" title="보험자격 ${insOf(p).n} — 본인부담 순응중 ${Math.round(insOf(p).pre*100)}% · 순응후 ${Math.round(insOf(p).post*100)}% · 마스크 ${Math.round(insOf(p).mask*100)}%">${insOf(p).n}</span>`:''}${p.rentStart>=mS?' <span class="badge cash" style="background:#e9f9f1;color:var(--green)">신규</span>':''}${c.selfFull?' <span class="badge warn" title="순응 후 월평균 사용시간 2시간 미만 — 요양비 미지급(전액 본인부담)">100%</span>':''}${multi?` <span class="badge split" title="${[c.cut?'순응 단계':'',c.units.some(u=>u.kind==='exc')?'해외 체류':'',c.rxSplit?'재처방(압력 변경)':''].filter(Boolean).join('·')||'순응중·순응후'}로 구간이 나뉘어 청구서·세금계산서·현금영수증을 ${c.units.length}건으로 분리 발행${c.units.some(u=>u.kind==='exc')?' (해외 구간은 현금영수증만)':''}">${c.units.length}건</span>`:''}</td>
       ${two?'':`<td>${esc(fmtRRN(p.rrn))}</td>
       <td>${esc(fmtPhone(p.phone))}</td>
       <td>${snCell}</td>`}
@@ -2472,7 +2475,8 @@ function docboxClaimKind(p,u){
 /* [제출서류첨부]에 실어 보내는 차트의 판단 — 서류보관함이 '이번 청구에 낼 것'을 가리는 데 쓴다(검증본: 업체 대리청구 단계별 첨부서류 2026-11-12, 시행규칙 제23조⑤).
    rx   이 처방전으로 앞서 청구해 공단부담금 입금까지 확인됐으면 paid(생략) · 전자처방전 등록번호를 적어 둔 처방전이면 e(생략) · 청구 완료만 있으면 claimed(지급 여부 확인) ·
         같은 처방전의 앞 구간은 있는데 청구 완료 표시가 없거나, 차트에 앞 달 자료가 없으면 unknown(낸다 — 이미 냈으면 뺀다) · 그 처방전의 첫 청구면 new(낸다)
-   ct   계약한 달(계약 시작일이 이 구간에 든다)이면 1 · 기기 교체로 표준계약서를 다시 쓰는(쓴) 날이 이 구간에 들어도 1(2026-11-23 사용자 "첨부합니다"), 아니면 0
+   ct   계약한 달(계약 시작일이 이 구간에 든다)이면 1 · 기기 교체로 표준계약서를 다시 쓰는(쓴) 날이 이 구간에 들어도 1(2026-11-23 사용자 "첨부합니다") ·
+        순응 통과 뒤 첫 청구(pass)도 1(2026-12-05 사용자 — 순응 후 새로 쓴 표준계약서), 아니면 0
         — 그 밖에 계약 내용이 바뀐 달은 차트가 알 수 없어 서류보관함에서 사람이 체크한다
    pay  그 달의 결제 방식: card 면 카드매출전표를 낸다
    bp   이중형이면: 앞서 이중형으로 청구 완료한 다른 처방전이 있으면 re(재처방), 없으면 new(첫 이중형 처방 · 기기 변경으로 본다) · 이중형이 아니면 0 */
@@ -2499,7 +2503,9 @@ function docboxClaimHints(p,u,ym){
     }
     out.rx=paid?'paid':rxRegOf(p,rx.s)?'e':claimed?'claimed':same>0?'unknown':(!earlier&&p.rentStart&&p.rentStart<first&&rx.s&&rx.s<first)?'unknown':'new';
     const dvs=devCtIn(p,u),dvc=dvs.length?dvs[dvs.length-1]:null;
-    out.ct=((p.rentStart&&u.s&&u.e&&p.rentStart>=u.s&&p.rentStart<=u.e)||dvs.length)?'1':'0';
+    /* 순응 통과 뒤 첫 청구(pass)에도 계약서를 낸다(v2026.12.05.12 — 사용자 2026-12-05 "순응후 첫달에는 표준계약서 새로 쓴것도 넣어야 된다고 알고 있거든"):
+       순응 후 처방전을 받으면서 표준계약서를 새로 쓴다(서류 앱의 '순응 후 처방전·표준계약서'). 서류보관함은 이 청구에 단계가 '순응후'인 계약서를 고른다(처음 계약서로는 채우지 않는다) */
+    out.ct=((p.rentStart&&u.s&&u.e&&p.rentStart>=u.s&&p.rentStart<=u.e)||dvs.length||docboxClaimKind(p,u)==='pass')?'1':'0';
     if(dvc){out.dv=dvc.date;out.cts=(devCtOf(dvc)||{}).start||dvc.date;}
     if(rx.s&&(rxRenewsOf(p).length||rx.changed||rx.next||(u.frozen&&u.snap&&u.snap.rx&&rxChangesOf(p).length)))out.rxs=rx.s;   /* rx.next(v2026.12.05.7): 압력 변경 전 처방전으로 내는 구간도 — 안 보내면 서류보관함이 새 처방전(늦은 것)을 고른다 */
     out.pay=(ov.payMethod||p.payMethod)==='card'?'card':'cash';
@@ -2726,6 +2732,8 @@ function openClaimView(pid,k){
   const rxL=(()=>{try{return rxPeriodFor(p,u);}catch(e){return {};}})();
   const rxcNote=rxL.next?`<div class="cvaux" style="color:var(--navy)">💊 <b>압력 변경 전 처방전</b>으로 내는 청구입니다 — ${dot(rxL.next.date)}에 압력이 바뀐 새 처방전(${esc(rxL.next.from||'?')} → ${esc(rxL.next.to||'?')})이 나왔고, 이 청구는 그 전날까지의 사용분입니다. 처방기간은 앞 처방전에 적힌 · 공단에 등록된 <b>${dot(rxS)} ~ ${dot(rxE)}</b> 그대로입니다(압력을 바꿨다고 줄이지 않습니다).${rxp.fixed?` 청구 완료 때는 ~ ${dot(rxp.fixed)} 로 줄여 보관했던 값입니다(앞 판의 계산).`:''} 공단에 등록된 기간과 다르면 📋 환자 차트의 💊 압력 변경 재처방 줄 [✏️ 고치기]나 ✏️ 정보 고치기 › 재처방 이력에서 '앞 처방전 기간'을 고치세요.</div>`
     :rxL.changed?`<div class="cvaux" style="color:var(--navy)">💊 <b>압력 변경 처방전</b>(${dot(rxL.changed.date)} · ${esc(rxL.changed.from||'?')} → ${esc(rxL.changed.to||'?')})으로 내는 청구입니다 — 그 전날까지의 사용분은 앞 처방전으로, 앞 처방전의 처방기간 그대로 따로 청구합니다.</div>`:'';
+  /* ✅ 순응 통과 뒤 첫 청구(v2026.12.05.12): 낼 서류가 다르다 — 순응 후 처방전 · 새로 쓴 표준계약서 · 순응 통과용 사용 보고서 · 이 달 사용 보고서 */
+  const passNote=docboxClaimKind(p,u)==='pass'?`<div class="cvaux" style="color:var(--green)">✅ <b>순응 통과 뒤 첫 청구</b>입니다 — 낼 서류가 다른 달과 다릅니다: 순응 후 처방전 · <b>순응 후 새로 쓴 표준계약서</b> · 순응 통과용 사용 보고서(연속 30일) · 이 달 사용 보고서. 공단 화면에 연속 30일 사용기간과 4시간 이상 사용일수도 넣습니다.</div>`:'';
   const rxOut=!u.frozen&&!rxp.pend&&rxS&&rxE&&(u.s<rxS||u.e>rxE);
   /* 업체계약기간: 처방기간과 같다 — 기기 교체로 표준계약서를 다시 썼으면 그 바꾼 날부터(사용자 2026-11-23). 청구 완료 구간은 당시 값 */
   const ctS=(u.frozen&&u.snap)?(u.snap.ctS||rxS):(devCtStartFor(p,u,rxS,rxE)||rxS);
@@ -2789,7 +2797,7 @@ function openClaimView(pid,k){
       ${(!post&&PP.rentStartEst&&!PP.adaptStart)?`<div class="cvaux" style="color:var(--red)">⚠️ 계약시작일이 <b>추정값</b>(월청구자료의 청구 시작일)입니다 — 공단 화면의 처방기간·업체계약기간은 실제 날짜로 입력하고, LMTS 고객정보 파일을 넣거나 환자 정보에서 계약시작일을 확인해 주세요.</div>`:''}
       ${(post&&PP.passDateEst)?`<div class="cvaux" style="color:var(--red)">⚠️ 순응통과일·처방시작일이 <b>추정값</b>(월청구자료에 통과일이 없어 그 달 1일로 가정)입니다 — 공단 화면의 처방전발행일·처방기간은 실제 처방전 날짜로 입력하고, [환자 관리] 순응통과일에 재처방일을 넣어 주세요. ${esc(rxStartHints(PP))}</div>`:''}
       ${rxStale?`<div class="cvaux" style="color:var(--red)">⚠️ 처방종료일(${dot(p.rxEnd)})이 재처방 시작일보다 앞입니다 — 고객정보 가져오기(처방종료일 자동 갱신) 또는 환자 관리에서 처방종료일을 갱신하세요</div>`:''}
-      ${rxcNote}
+      ${passNote}${rxcNote}
       ${rnFirst?`<div class="cvaux" style="color:var(--navy)">📋 <b>새 처방전의 첫 청구</b>입니다 (처방기간 ${dot(rxS)} ~ ${dot(rxE)}${rxIssue!==rxS?` · 발행 ${dot(rxIssue)}`:''}) — 공단 화면에서 새 처방전을 등록하고, 처방전과 직전 처방기간의 사용 기록을 첨부합니다. 앞 처방전(${dot(rxp.renew.pS)} ~ ${dot(rxp.renew.pE)})의 사용분은 따로 청구합니다.</div>`:''}
       ${(!u.frozen&&rxp.pend)?`<div class="cvaux noprint" style="color:var(--red)">⚠️ <b>새 처방전의 날짜를 모릅니다</b> — LMTS 고객정보에서 처방 종료일만 ${dot((rxPendOf(p)||{}).end)} → ${dot(p.rxEnd)} 로 늘었습니다. 위 처방전발행일 · 처방기간은 실제 처방전과 다를 수 있으니, 📋 환자 차트 › 💊 처방 › <b>📋 처방 기간 연장</b>에 새 처방전 날짜를 적어 주세요(그날에서 청구가 나뉩니다). <button class="btn sm" data-act="rxPendFix" title="새 처방전을 받은 것이 아니라 LMTS의 처방 종료일을 고친 것뿐이면 누르세요 — 이 알림을 끄고 처방기간을 지금 값 그대로 씁니다">새 처방전 아님 (종료일만 고친 것)</button></div>`:''}
       ${rnInside.length?`<div class="cvaux" style="color:var(--red)">⚠️ 이 청구 기간 안(${rnInside.map(x=>dot(x.date)).join(', ')})에 <b>새 처방전</b>이 시작했는데 이 달은 나누지 않았습니다(적을 때 이미 승인번호 · 청구완료가 있던 달). 위 값은 앞 처방전 기준입니다 — 공단에는 처방전별로 나눠 내야 하니 이미 낸 내용을 확인하세요.</div>`:''}
@@ -12010,8 +12018,25 @@ window.__selftest=function(){
     }catch(e){console.warn('FAIL28-x',e);}
     finally{state=saved;}
   }
+  /* ── 순응 통과 뒤 첫 청구: 서류보관함에 계약서를 내라고 알린다(ct=1) · 그 앞(순응중) · 뒤(순응후) 청구는 전과 같다 (v2026.12.05.12) ── */
+  let ok29=0;
+  {
+    const saved=state;
+    try{
+      const mk=o=>({name:'시험'+o.id,mgmtCode:'C'+o.id,rrn:'6001011000001',device:'자동형',payMethod:'cash',insureType:'IB',pressure:'4-20',rentStart:'2026-08-20',passDate:'2026-11-12',rxStart:'2026-11-12',rxEnd:'2027-05-11',...o});
+      state={settings:{prices,labs:{docbox:true},users:[],rule2h:{enabled:false}},months:{},notes:[],hist:[],devices:[],devLogs:[],patients:[mk({id:'A'}),mk({id:'B',passDateEst:true}),mk({id:'N',rentStart:'2026-11-05',passDate:null,rxStart:'2026-11-05',rxEnd:'2027-02-02'})]};
+      const [A,B,N]=state.patients,U=(q,ym)=>calcPatientMonth(q,ym,getOv(ym,q.id)).units,H=(q,ym,i)=>docboxClaimHints(q,U(q,ym)[i],ym),K=(q,ym,i)=>docboxClaimKind(q,U(q,ym)[i]);
+      /* 1: 통과한 달 — 앞 구간(순응중)은 0, 통과일이 든 구간(순응 통과)은 1 · 다음 달(순응후)은 0 · 계약한 달은 전과 같이 1 */
+      if(U(A,'2026-11').length===2&&K(A,'2026-11',0)==='pre'&&H(A,'2026-11',0).ct==='0'&&K(A,'2026-11',1)==='pass'&&H(A,'2026-11',1).ct==='1'&&H(A,'2026-11',1).dv==='0'
+        &&K(A,'2026-12',0)==='post'&&H(A,'2026-12',0).ct==='0'&&H(A,'2026-08',0).ct==='1'&&K(N,'2026-11',0)==='pre'&&H(N,'2026-11',0).ct==='1')ok29++;else console.warn('FAIL29-1',H(A,'2026-11',0),H(A,'2026-11',1),H(A,'2026-12',0),H(A,'2026-08',0));
+      /* 2: 통과일이 어림값이면 '순응 통과' 청구로 보지 않는다(전과 같다) → 계약서도 알리지 않는다 · 목록(점검표)에도 같은 값이 실린다 */
+      const L=docboxClaimList('2026-11').claims.filter(x=>x.i==='A');
+      if(K(B,'2026-11',1)==='post'&&H(B,'2026-11',1).ct==='0'&&L.length===2&&L[0].kind==='pre'&&L[0].ct==='0'&&L[1].kind==='pass'&&L[1].ct==='1')ok29++;else console.warn('FAIL29-2',K(B,'2026-11',1),H(B,'2026-11',1),L);
+    }catch(e){console.warn('FAIL29-x',e);}
+    finally{state=saved;}
+  }
   try{window.__msgtest().catch(e=>console.warn('FAIL15-sig-x',e));}catch(e){}
-  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/7 · 압력 변경 처방기간 ${ok26}/8 · 서류함 평균시간 ${ok27}/5 · 잠긴 달 평균시간 ${ok28}/5 · 문자 ${ok15}/13`;
+  const msg=`self-test: 월청구 ${ok}/${cases.length} · 일할 ${ok2}/${base_cases.length} · VAT현금 ${ok3}/${vc.length} · VAT세금 ${ok4}/${vt.length} · 복합구간 ${ok5}/3 · 구간분리 ${ok6}/6 · 자격별 ${ok7}/6 · 수동평균 ${ok8}/5 · 해외분리 ${ok9}/6 · 재처방분리 ${ok10}/6 · 기기판정·CMS ${ok11}/3 · 환자차트 ${ok12}/12 · 기기관리 ${ok13}/9 · 승인잠금 ${ok14}/1 · 고장교체 ${ok16}/9 · 교체분리 ${ok17}/9 · 처방갱신·자동입력 ${ok18}/12 · 개인사용 ${ok19}/15 · 새 월청구 형식 ${ok20}/5 · 사용시간 확인 ${ok21}/6 · 순응 판정 ${ok22}/7 · 압력 날짜 ${ok23}/5 · 자동 기록 고치기 ${ok24}/7 · 서류함 순응 값 ${ok25}/7 · 압력 변경 처방기간 ${ok26}/8 · 서류함 평균시간 ${ok27}/5 · 잠긴 달 평균시간 ${ok28}/5 · 통과 첫 청구 계약서 ${ok29}/2 · 문자 ${ok15}/13`;
   console.log(msg);
   return {ok,ok2,ok3,ok4,msg};
 };
