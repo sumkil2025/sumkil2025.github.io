@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>양압기 본인부담금 일할 계산기 | 숨길의료기</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root{
+    --navy:#3f6b1e; --blue:#6fa81e; --pink:#5f8f0e; --bg:#f3f8e8;
+    --card:#ffffff; --line:#e7eedb; --ink:#2b3320; --muted:#5d6553;
+    --green:#3f6b1e; --amber:#b5651d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.5;padding:16px}
+  .wrap{max-width:560px;margin:0 auto}
+  header{text-align:center;margin:6px 0 18px}
+  header h1{font-size:1.25rem;margin:0 0 4px}
+  header .sub{color:var(--muted);font-size:.85rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(20,30,60,.05)}
+  .label{font-weight:700;font-size:.9rem;margin-bottom:8px;display:block}
+  .hint{color:var(--muted);font-size:.78rem;margin-top:6px}
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg button{flex:1;min-width:72px;padding:11px 8px;border:1.5px solid var(--line);background:#fff;
+       border-radius:10px;font-size:.92rem;cursor:pointer;color:var(--ink);transition:.12s}
+  .seg button.on{border-color:var(--blue);background:var(--blue);color:#fff;font-weight:700}
+  .seg.days button{min-width:0;flex:1 1 22%;padding:10px 4px}
+  .seg.sm button{font-size:.86rem;padding:9px 6px}
+  input[type=number],input[type=date]{width:100%;padding:11px 12px;border:1.5px solid var(--line);
+       border-radius:10px;font-size:1rem;font-family:inherit}
+  .row{display:flex;gap:10px;align-items:flex-end}
+  .row>div{flex:1}
+  /* 날짜 자동계산 박스 */
+  .datebox{margin-top:12px;border:1.5px dashed var(--blue);background:#f3f8ff;
+       border-radius:12px;padding:12px 12px 14px}
+  .datebox-h{font-weight:700;font-size:.86rem;color:var(--navy);margin-bottom:10px}
+  .datebox-h span{display:block;font-weight:400;color:var(--muted);font-size:.74rem;margin-top:3px}
+  .dlabel{display:block;font-size:.76rem;color:var(--blue);font-weight:700;margin-bottom:4px}
+  .row .tilde{flex:0 0 14px;text-align:center;color:var(--muted);font-weight:700;padding-bottom:11px}
+  .datebox input[type=date]{border-color:var(--blue);background:#fff}
+  .dresult{margin-top:10px;text-align:center;font-size:.86rem;font-weight:700;color:var(--navy);
+       background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px}
+  .actions{display:flex;gap:8px;margin-top:16px}
+  .btn{flex:1;padding:12px;border:1.5px solid var(--line);background:#fff;
+       border-radius:10px;font-size:.9rem;font-weight:700;color:var(--muted);cursor:pointer;transition:.12s}
+  .btn:hover{border-color:var(--pink);color:var(--pink)}
+  .btn.primary{border-color:var(--blue);background:var(--blue);color:#fff}
+  .btn.primary:hover{opacity:.9;color:#fff}
+  .field{margin-bottom:14px}
+  .field:last-child{margin-bottom:0}
+  .hidden{display:none!important}
+  /* period block */
+  .pblock{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:#fafbff}
+  .pblock .ph{font-weight:800;color:var(--navy);font-size:.9rem;margin-bottom:10px}
+  .pblock .ph small{font-weight:400;color:var(--muted)}
+  /* result */
+  .result{background:linear-gradient(135deg,#3f6b1e,#6fa81e);color:#fff;border:none}
+  .result .base{display:flex;justify-content:space-between;align-items:baseline;
+       padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.25);margin-bottom:12px}
+  .result .base b{font-size:1.5rem}
+  .out2{display:flex;gap:12px}
+  .out2 .box{flex:1;background:rgba(255,255,255,.12);border-radius:10px;padding:12px;text-align:center}
+  .out2 .box .t{font-size:.78rem;opacity:.85}
+  .out2 .box .v{font-size:1.25rem;font-weight:800;margin-top:4px}
+  .out2 .box .s{font-size:.72rem;opacity:.8;margin-top:2px}
+  .out2 .box .brk{font-size:.7rem;font-weight:700;margin-top:3px;opacity:.95;line-height:1.45}
+  /* 본인부담금(환자 수납액) 강조 */
+  .out2 .box.hl{background:#ffd95e;color:#1c2333;box-shadow:0 2px 10px rgba(0,0,0,.18);
+       border:2px solid #ffc82e;position:relative;transform:scale(1.03)}
+  .out2 .box.hl .t{opacity:1;font-weight:800}
+  .out2 .box.hl .v{font-size:1.5rem;color:#b3261e}
+  .out2 .box.hl .s{opacity:.9;font-weight:700}
+  .out2 .box.hl .badge{position:absolute;top:-11px;left:50%;transform:translateX(-50%);
+       background:#e6447e;color:#fff;font-size:.68rem;font-weight:800;padding:2px 10px;
+       border-radius:20px;white-space:nowrap;letter-spacing:.02em}
+  .hl-amount{color:#ffd95e;font-weight:800}
+  .both td.hl-cell{color:#b3261e;font-weight:800;background:#fff6d8}
+  /* 마스크 */
+  .maskfield{margin-top:14px;border-top:1px dashed var(--line);padding-top:14px}
+  .maskfield .seg button.on{border-color:var(--green);background:var(--green)}
+  /* 해외 출국 */
+  .abroadfield{margin-top:14px;border-top:1px dashed var(--line);padding-top:14px}
+  .abroadfield .seg button.on{border-color:var(--amber);background:var(--amber)}
+  .tripbox{margin-top:12px;border:1.5px dashed var(--amber);background:#fdf6ee;border-radius:12px;padding:12px}
+  .triprow{display:flex;gap:8px;align-items:flex-end;margin-bottom:10px}
+  .triprow>div{flex:1}
+  .triprow .tilde{flex:0 0 14px;text-align:center;color:var(--muted);font-weight:700;padding-bottom:11px}
+  .triprow .del{flex:0 0 38px;height:46px;border:1.5px solid var(--line);background:#fff;border-radius:10px;
+       color:#b3261e;font-weight:800;font-size:1.05rem;cursor:pointer}
+  .tripbox .dlabel{color:var(--amber)}
+  .tripbox input[type=date]{border-color:var(--amber);background:#fff}
+  .addtrip{width:100%;padding:10px;border:1.5px dashed var(--amber);background:#fff;border-radius:10px;
+       color:var(--amber);font-weight:700;font-size:.88rem;cursor:pointer;margin-bottom:10px}
+  .masknote{background:rgba(255,255,255,.16);border:1px dashed rgba(255,217,94,.7);color:#ffd95e;
+       font-size:.8rem;font-weight:700;border-radius:10px;padding:9px 12px;margin-top:12px;text-align:center}
+  .stagepill{display:inline-block;font-size:.74rem;background:rgba(255,255,255,.2);
+       padding:2px 9px;border-radius:20px;margin-left:6px;vertical-align:middle}
+  .warn{background:#fff7e6;border:1px solid #ffd591;color:#8a5a00;font-size:.8rem;
+       border-radius:10px;padding:10px 12px;margin-top:12px;display:none}
+  footer{text-align:center;color:var(--muted);font-size:.74rem;margin-top:6px;line-height:1.7}
+  .both{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+  .both table{width:100%;border-collapse:collapse;font-size:.82rem}
+  .both th,.both td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}
+  .both th:first-child,.both td:first-child{text-align:left;color:var(--muted)}
+  .both th{font-size:.74rem;color:var(--muted);font-weight:600}
+  /* 재처방 합산 표 */
+  .sumtable{width:100%;border-collapse:collapse;font-size:.9rem;color:#fff}
+  .sumtable th,.sumtable td{padding:9px 6px;text-align:right;border-bottom:1px solid rgba(255,255,255,.22)}
+  .sumtable th:first-child,.sumtable td:first-child{text-align:left}
+  .sumtable thead th{font-size:.76rem;opacity:.85;font-weight:600}
+  .sumtable .total td{font-weight:800;font-size:1.05rem;border-bottom:none}
+  .sumtable .total{background:rgba(255,255,255,.12)}
+  @media print{
+    body{background:#fff;padding:0}
+    .noprint{display:none!important}
+    .card{box-shadow:none;break-inside:avoid}
+    .result{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    header{margin-bottom:10px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>양압기 본인부담금 일할 계산기</h1>
+    <div class="sub">숨길의료기 · 건강보험 양압기 대여료 일할(중도) 정산</div>
+  </header>
+
+  <div class="card">
+    <div class="field">
+      <span class="label">① 양압기 종류</span>
+      <div class="seg" id="device">
+        <button data-v="76000">수동형 (76,000원)</button>
+        <button data-v="89000" class="on">자동형 (89,000원)</button>
+        <button data-v="126000">이중형 BiPAP (126,000원)</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label">② 계산 방식</span>
+      <div class="seg" id="mode">
+        <button data-v="single" class="on">단일 계산</button>
+        <button data-v="split">재처방 2구간 합산</button>
+      </div>
+      <div class="hint">한 달 안에서 순응종료·재처방으로 부담률이 바뀌면 "2구간 합산"을 쓰세요.</div>
+    </div>
+
+    <div class="field">
+      <span class="label">③ 해당 월의 총 일수</span>
+      <div class="seg days" id="ndays">
+        <button data-v="31" class="on">31일</button>
+        <button data-v="30">30일</button>
+        <button data-v="29">29일(윤2월)</button>
+        <button data-v="28">28일(2월)</button>
+      </div>
+    </div>
+
+    <!-- ===== 단일 계산 입력 ===== -->
+    <div id="singleBlock">
+      <div class="field">
+        <span class="label">④ 순응 상태</span>
+        <div class="seg" id="stage">
+          <button data-v="0.5">순응 중 (본인 50%)</button>
+          <button data-v="0.2" class="on">순응통과 후 (본인 20%)</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label">⑤ 실제 사용일수</span>
+        <input type="number" id="usedays" min="1" max="31" value="15" inputmode="numeric">
+        <div class="datebox">
+          <div class="datebox-h">📅 날짜로 자동 계산 <span>시작일을 누르면 종료일이 그 달 말일로 자동 입력됩니다 (양 끝 포함)</span></div>
+          <div class="row">
+            <div><label class="dlabel" for="d1">시작일</label><input type="date" id="d1"></div>
+            <div class="tilde">~</div>
+            <div><label class="dlabel" for="d2">종료일</label><input type="date" id="d2"></div>
+          </div>
+          <div class="dresult" id="dresult">날짜를 선택하세요</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 재처방 2구간 입력 ===== -->
+    <div id="splitBlock" class="hidden">
+      <div class="pblock">
+        <div class="ph">구간 1 <small>(보통 순응 기간)</small></div>
+        <div class="field">
+          <div class="seg sm" id="stage1">
+            <button data-v="0.5" class="on">순응 중 50%</button>
+            <button data-v="0.2">순응통과 후 20%</button>
+          </div>
+        </div>
+        <label class="dlabel" style="color:var(--muted)">사용일수</label>
+        <input type="number" id="p1days" min="1" max="31" value="15" inputmode="numeric">
+        <div class="row" style="margin-top:8px">
+          <div><label class="dlabel" for="p1d1">시작일</label><input type="date" id="p1d1"></div>
+          <div class="tilde">~</div>
+          <div><label class="dlabel" for="p1d2">종료일</label><input type="date" id="p1d2"></div>
+        </div>
+      </div>
+      <div class="pblock">
+        <div class="ph">구간 2 <small>(보통 재처방 기간)</small></div>
+        <div class="field">
+          <div class="seg sm" id="stage2">
+            <button data-v="0.5">순응 중 50%</button>
+            <button data-v="0.2" class="on">순응통과 후 20%</button>
+          </div>
+        </div>
+        <label class="dlabel" style="color:var(--muted)">사용일수</label>
+        <input type="number" id="p2days" min="1" max="31" value="16" inputmode="numeric">
+        <div class="row" style="margin-top:8px">
+          <div><label class="dlabel" for="p2d1">시작일</label><input type="date" id="p2d1"></div>
+          <div class="tilde">~</div>
+          <div><label class="dlabel" for="p2d2">종료일</label><input type="date" id="p2d2"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="field maskfield">
+      <span class="label">😷 마스크(기본형) 추가
+        <span style="font-weight:400;color:var(--muted);font-size:.78rem">연 1회(년도 기준) · 기준 95,000원</span>
+      </span>
+      <div class="seg" id="mask">
+        <button data-v="0" class="on">미포함</button>
+        <button data-v="1">포함 · 본인 +19,000원</button>
+      </div>
+    </div>
+
+    <div class="field abroadfield">
+      <span class="label">✈️ 해외 출국 있음
+        <span style="font-weight:400;color:var(--muted);font-size:.78rem">출국심사일 다음날~입국심사일 전날 = 전액(100%) 본인부담</span>
+      </span>
+      <div class="seg" id="abroad">
+        <button data-v="0" class="on">없음</button>
+        <button data-v="1">있음 · 해외일 100%</button>
+      </div>
+      <div class="tripbox hidden" id="tripBox">
+        <div id="tripList"></div>
+        <button type="button" class="addtrip" id="addTrip">+ 여행 추가 (최대 5회)</button>
+        <div class="row" id="abroadManualRow">
+          <div>
+            <label class="dlabel" for="abroadManual" style="color:var(--muted)">해외일수 직접 입력 (날짜 없이 계산할 때)</label>
+            <input type="number" id="abroadManual" min="0" max="31" value="0" inputmode="numeric">
+          </div>
+        </div>
+        <div class="dresult" id="tripSummary" style="margin-top:10px">여행 날짜를 입력하거나 해외일수를 직접 입력하세요</div>
+        <div class="hint">출국심사일·입국심사일 당일은 급여 적용(공항 심사 시각 기준). 해외 사용 미신고 시 공단에서 환수될 수 있습니다.</div>
+      </div>
+    </div>
+
+    <div class="actions noprint">
+      <button type="button" id="resetBtn" class="btn">↺ 초기화</button>
+      <button type="button" id="copyBtn" class="btn">📋 복사</button>
+      <button type="button" id="printBtn" class="btn primary">🖨️ 인쇄</button>
+    </div>
+  </div>
+
+  <!-- ===== 단일 결과 ===== -->
+  <div class="card result" id="resSingle">
+    <table class="sumtable">
+      <thead>
+        <tr><th>구분</th><th>기준금액</th><th class="hl-amount">💰 본인부담금</th><th>공단부담금</th></tr>
+      </thead>
+      <tbody>
+        <tr id="maskRowS" class="hidden"><td>😷 마스크(기본형) 20%</td><td>95,000원</td><td>19,000원</td><td>76,000원</td></tr>
+        <tr><td id="rentLbl">임대료</td><td id="rentBase">—</td><td id="rentBonin">—</td><td id="rentGong">—</td></tr>
+        <tr id="abroadRowS" class="hidden"><td id="abLblS">✈️ 해외 100%</td><td id="abBaseS">—</td><td id="abBoninS">—</td><td>0원</td></tr>
+        <tr class="total"><td>합계</td><td id="sgBase">—</td><td id="sgBonin" class="hl-amount" style="font-size:1.15rem">—</td><td id="sgGong">—</td></tr>
+      </tbody>
+    </table>
+    <div class="warn" id="warn"></div>
+    <div style="font-size:.74rem;opacity:.85;margin-top:10px">본인부담금 → 현금영수증 발행 · 공단부담금 → 세금계산서 발행</div>
+  </div>
+
+  <!-- ===== 재처방 합산 결과 ===== -->
+  <div class="card result hidden" id="resSplit">
+    <table class="sumtable">
+      <thead>
+        <tr><th>구간</th><th>기준금액</th><th class="hl-amount">💰 본인부담금</th><th>공단부담금</th></tr>
+      </thead>
+      <tbody>
+        <tr id="maskRow" class="hidden"><td>😷 마스크(기본형) 20%</td><td>95,000원</td><td>19,000원</td><td>76,000원</td></tr>
+        <tr><td id="s1lbl">구간1</td><td id="s1base">—</td><td id="s1bonin">—</td><td id="s1gong">—</td></tr>
+        <tr><td id="s2lbl">구간2</td><td id="s2base">—</td><td id="s2bonin">—</td><td id="s2gong">—</td></tr>
+        <tr id="abroadRow" class="hidden"><td id="abLbl2">✈️ 해외 100%</td><td id="abBase2">—</td><td id="abBonin2">—</td><td>0원</td></tr>
+        <tr class="total"><td>합계</td><td id="stBase">—</td><td id="stBonin" class="hl-amount" style="font-size:1.15rem">—</td><td id="stGong">—</td></tr>
+      </tbody>
+    </table>
+    <div class="warn" id="warn2"></div>
+    <div style="font-size:.74rem;opacity:.85;margin-top:10px">본인부담금 → 현금영수증 발행 · 공단부담금 → 세금계산서 발행</div>
+  </div>
+
+  <footer>
+    계산식: 기준금액 = 내림<sub>10원</sub>(월기준액 ÷ 월일수 × 사용일수) · 본인부담금 = 올림<sub>10원</sub>(기준금액 × 부담률) · 공단부담금 = 기준금액 − 본인부담금<br>
+    ※ 2구간 합산은 각 구간을 따로 계산해 더합니다(반올림 때문에 두 기준금액 합이 한 달 만액과 몇 원 다를 수 있음).<br>
+    ※ 해외 체류(출국심사일 다음날~입국심사일 전날, 공항 심사 시각 기준)는 급여 정지되어 전액 본인부담입니다.<br>
+    ※ 마스크(기본형)는 연 1회(년도 기준) 지원: 기준 95,000원 = 본인 19,000원(20%) + 공단 76,000원(80%). 일할 계산 없이 정액입니다.<br>
+    ※ 공식 인쇄표와 ±10원 차이가 날 수 있으며(원본 엑셀 소수점 처리), 실제 청구는 공단 고시·심사 기준을 따릅니다.
+  </footer>
+
+  <div class="noprint" style="text-align:center;margin:18px 0 28px">
+    <a href="./" style="display:inline-block;padding:12px 26px;border:1.5px solid var(--blue);color:var(--navy);background:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:.92rem">← 숨길의료기 홈으로</a>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const won=n=>n.toLocaleString('ko-KR')+'원';
+const state={B:89000, mode:'single', N:31, rate:0.2, d:15,
+             r1:0.5, d1:15, r2:0.2, d2:16, mask:0,
+             abroad:0, trips:[{dep:'',arr:''}], abroadManual:0};
+// 마스크(기본형): 연 1회, 기준 95,000 = 본인 19,000(20%) + 공단 76,000(80%)
+const MASK_BASE=95000, MASK_BONIN=19000, MASK_GONG=76000;
+
+// ===== 핵심 계산 (PDF 표와 동일 모델) =====
+function floor10(x){return Math.floor(x/10)*10;}
+function ceil10(x){return Math.ceil(x/10 - 1e-9)*10;}
+function baseAmt(B,d,N){ if(d>=N) return B; return floor10(B/N*d); }
+function bonin(B,d,N,rate){ if(d>=N) return Math.round(B*rate); return ceil10(baseAmt(B,d,N)*rate); }
+function gongdan(B,d,N,rate){ return baseAmt(B,d,N)-bonin(B,d,N,rate); }
+
+// ===== 세그먼트 버튼 =====
+function segHandler(id,key,cast){
+  document.querySelectorAll('#'+id+' button').forEach(b=>{
+    b.onclick=()=>{
+      document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on');
+      state[key]=cast(b.dataset.v);
+      if(id==='ndays'){ ['usedays','p1days','p2days'].forEach(i=>$('#'+i).max=state.N); }
+      if(id==='mode') switchMode();
+      if(id==='abroad') $('#tripBox').classList.toggle('hidden',!state.abroad);
+      updateAbroad();
+    };
+  });
+}
+segHandler('device','B',Number);
+segHandler('mode','mode',String);
+segHandler('ndays','N',Number);
+segHandler('stage','rate',Number);
+segHandler('stage1','r1',Number);
+segHandler('stage2','r2',Number);
+segHandler('mask','mask',Number);
+segHandler('abroad','abroad',Number);
+
+$('#usedays').oninput=e=>{ state.d=parseInt(e.target.value)||0; render(); };
+$('#p1days').oninput=e=>{ state.d1=parseInt(e.target.value)||0; render(); };
+$('#p2days').oninput=e=>{ state.d2=parseInt(e.target.value)||0; render(); };
+
+function switchMode(){
+  const split=state.mode==='split';
+  $('#singleBlock').classList.toggle('hidden',split);
+  $('#splitBlock').classList.toggle('hidden',!split);
+  $('#resSingle').classList.toggle('hidden',split);
+  $('#resSplit').classList.toggle('hidden',!split);
+}
+
+// ===== 날짜 → 일수 (양 끝 포함) =====
+function daysBetween(a,b){
+  if(!a||!b) return null;
+  const t1=new Date(a), t2=new Date(b);
+  return Math.round((t2-t1)/86400000)+1;
+}
+function lastDayStr(a){
+  const t=new Date(a), last=new Date(t.getFullYear(), t.getMonth()+1, 0);
+  const z=n=>String(n).padStart(2,'0');
+  return `${last.getFullYear()}-${z(last.getMonth()+1)}-${z(last.getDate())}`;
+}
+function applyMonthDays(a){ // 시작일이 속한 달의 일수를 N으로
+  const t=new Date(a), dim=new Date(t.getFullYear(), t.getMonth()+1, 0).getDate();
+  state.N=dim;
+  document.querySelectorAll('#ndays button').forEach(x=>x.classList.toggle('on',Number(x.dataset.v)===dim));
+  ['usedays','p1days','p2days'].forEach(i=>$('#'+i).max=dim);
+}
+
+// 단일 날짜
+$('#d1').onchange=()=>{ const a=$('#d1').value; if(a) $('#d2').value=lastDayStr(a); singleDates(); };
+$('#d2').onchange=singleDates;
+function singleDates(){
+  const a=$('#d1').value,b=$('#d2').value,box=$('#dresult');
+  if(!a||!b){ box.textContent='날짜를 선택하세요'; box.style.color=''; return; }
+  const diff=daysBetween(a,b);
+  if(diff<=0){ box.textContent='종료일이 시작일보다 빠릅니다'; box.style.color='#c0392b'; return; }
+  state.d=diff; $('#usedays').value=diff; applyMonthDays(a); box.style.color='';
+  const mm=new Date(a).getMonth()+1;
+  box.textContent=`사용일수 ${diff}일  ·  ${mm}월(${state.N}일) 기준 적용`;
+  updateAbroad();
+}
+
+// 구간 날짜
+function periodDates(dn,daysId,d1id,d2id){
+  const a=$('#'+d1id).value,b=$('#'+d2id).value;
+  const diff=daysBetween(a,b);
+  if(diff&&diff>0){ state[dn]=diff; $('#'+daysId).value=diff; if(a) applyMonthDays(a); }
+  updateAbroad();
+}
+$('#p1d1').onchange=()=>periodDates('d1','p1days','p1d1','p1d2');
+$('#p1d2').onchange=()=>{
+  const b=$('#p1d2').value;
+  if(b){ // 구간1 종료 다음날 ~ 그 달 말일을 구간2로 자동 세팅
+    const t=new Date(b), next=new Date(t.getFullYear(), t.getMonth(), t.getDate()+1);
+    if(next.getMonth()===t.getMonth()){ // 다음날이 같은 달일 때만
+      const z=n=>String(n).padStart(2,'0');
+      $('#p2d1').value=`${next.getFullYear()}-${z(next.getMonth()+1)}-${z(next.getDate())}`;
+      $('#p2d2').value=lastDayStr(b);
+      periodDates('d2','p2days','p2d1','p2d2');
+    }
+  }
+  periodDates('d1','p1days','p1d1','p1d2');
+};
+$('#p2d1').onchange=()=>periodDates('d2','p2days','p2d1','p2d2');
+$('#p2d2').onchange=()=>periodDates('d2','p2days','p2d1','p2d2');
+
+// ===== 해외 출국 (출국심사일 다음날 ~ 입국심사일 전날 = 100% 본인부담) =====
+const DAY=86400000;
+function toT(s){ return s?Date.parse(s):null; }
+function abroadIntervals(){
+  const iv=[];
+  for(const t of state.trips){
+    const a=toT(t.dep), b=toT(t.arr);
+    if(a==null||b==null||b<a) continue;
+    const s=a+DAY, e=b-DAY;         // 심사일 당일은 급여 적용
+    if(e>=s) iv.push([s,e]);
+  }
+  iv.sort((x,y)=>x[0]-y[0]);
+  const m=[];
+  for(const [s,e] of iv){
+    if(m.length&&s<=m[m.length-1][1]+DAY) m[m.length-1][1]=Math.max(m[m.length-1][1],e);
+    else m.push([s,e]);
+  }
+  return m;
+}
+function overlapDays(m,rs,re){
+  if(rs==null||re==null) return null;
+  let n=0;
+  for(const [s,e] of m){
+    const a=Math.max(s,rs), b=Math.min(e,re);
+    if(b>=a) n+=Math.round((b-a)/DAY)+1;
+  }
+  return n;
+}
+function abroadForSingle(){
+  if(!state.abroad) return 0;
+  const n=overlapDays(abroadIntervals(), toT($('#d1').value), toT($('#d2').value));
+  return (n!=null)?n:(state.abroadManual||0);
+}
+function abroadForSplit(){
+  if(!state.abroad) return [0,0];
+  const m=abroadIntervals();
+  const n1=overlapDays(m, toT($('#p1d1').value), toT($('#p1d2').value));
+  const n2=overlapDays(m, toT($('#p2d1').value), toT($('#p2d2').value));
+  return [n1||0, n2||0];
+}
+function renderTrips(){
+  const list=$('#tripList'); list.innerHTML='';
+  state.trips.forEach((t,i)=>{
+    const row=document.createElement('div'); row.className='triprow';
+    row.innerHTML='<div><label class="dlabel">출국심사일</label><input type="date" class="tdep"></div>'
+      +'<div class="tilde">~</div>'
+      +'<div><label class="dlabel">입국심사일</label><input type="date" class="tarr"></div>'
+      +'<button type="button" class="del" title="여행 삭제">×</button>';
+    row.querySelector('.tdep').value=t.dep;
+    row.querySelector('.tarr').value=t.arr;
+    row.querySelector('.tdep').onchange=e=>{ state.trips[i].dep=e.target.value; updateAbroad(); };
+    row.querySelector('.tarr').onchange=e=>{ state.trips[i].arr=e.target.value; updateAbroad(); };
+    row.querySelector('.del').onclick=()=>{
+      state.trips.splice(i,1);
+      if(!state.trips.length) state.trips.push({dep:PM.mid,arr:PM.mid});
+      renderTrips(); updateAbroad();
+    };
+    list.appendChild(row);
+  });
+}
+$('#addTrip').onclick=()=>{
+  if(state.trips.length>=5) return;
+  state.trips.push({dep:PM.mid,arr:PM.mid});   // 전달로 캘린더 앵커(당일치기=해외 0일)
+  renderTrips();
+};
+$('#abroadManual').oninput=e=>{ state.abroadManual=parseInt(e.target.value)||0; render(); };
+function updateAbroad(){
+  if(state.abroad){
+    const box=$('#tripSummary');
+    $('#abroadManualRow').classList.toggle('hidden', state.mode!=='single');
+    let err='';
+    for(const t of state.trips){
+      if(t.dep&&t.arr&&Date.parse(t.arr)<Date.parse(t.dep)){ err='입국심사일이 출국심사일보다 빠른 여행이 있습니다'; break; }
+    }
+    const m=abroadIntervals();
+    if(err){ box.textContent=err; box.style.color='#c0392b'; }
+    else{
+      box.style.color='';
+      if(state.mode==='single'){
+        const n=overlapDays(m, toT($('#d1').value), toT($('#d2').value));
+        if(n!=null){ state.abroadManual=n; $('#abroadManual').value=n;
+          box.textContent=`해외일 ${n}일 자동 계산 (사용기간과 교차)`; }
+        else if(m.length) box.textContent='위 ⑤의 시작일·종료일을 입력하면 자동 계산됩니다 (지금은 직접 입력값 사용)';
+        else box.textContent='여행 날짜를 입력하거나 해외일수를 직접 입력하세요';
+      }else{
+        const n1=overlapDays(m, toT($('#p1d1').value), toT($('#p1d2').value));
+        const n2=overlapDays(m, toT($('#p2d1').value), toT($('#p2d2').value));
+        if(n1!=null&&n2!=null) box.textContent=`해외일 자동 계산: 구간1 ${n1}일 · 구간2 ${n2}일`;
+        else box.textContent='각 구간의 시작일·종료일을 입력해야 해외일이 자동 계산됩니다';
+      }
+    }
+  }
+  render();
+}
+
+// ===== 렌더링 =====
+function render(){ state.mode==='split' ? renderSplit() : renderSingle(); }
+
+function calcSingle(){
+  const {B,rate,N,mask}=state, d=state.d;
+  const mB=mask?MASK_BASE:0, mP=mask?MASK_BONIN:0, mG=mask?MASK_GONG:0;
+  const rawA=abroadForSingle();
+  const A=Math.max(0,Math.min(rawA,d)), di=d-A;
+  const base=di>0?baseAmt(B,di,N):0;
+  const rb=di>0?bonin(B,di,N,rate):0, rg=base-rb;
+  const ab=A>0?baseAmt(B,A,N):0;
+  return {d,di,A,rawA,base,rb,rg,ab,mB,mP,mG,
+          totB:base+ab+mB, totP:rb+ab+mP, totG:rg+mG};
+}
+function renderSingle(){
+  const {rate,N,mask}=state, d=state.d, warn=$('#warn');
+  if(!d||d<1){ warn.style.display='block'; warn.textContent='사용일수를 1일 이상 입력하세요.'; return; }
+  const c=calcSingle();
+  if(d>N){ warn.style.display='block'; warn.textContent=`사용일수(${d}일)가 해당 월 일수(${N}일)보다 많습니다.`; }
+  else if(c.rawA>d){ warn.style.display='block'; warn.textContent=`해외일수(${c.rawA}일)가 사용일수(${d}일)보다 많아 ${c.A}일만 반영했습니다.`; }
+  else warn.style.display='none';
+  const rPct=(rate===0.5?50:20);
+  const stageName=(rate===0.5?'순응 중':'순응통과 후');
+  $('#maskRowS').classList.toggle('hidden',!mask);
+  $('#abroadRowS').classList.toggle('hidden',c.A<1);
+  $('#abLblS').textContent=`✈️ 해외 ${c.A}일 · 100%`;
+  $('#abBaseS').textContent=won(c.ab); $('#abBoninS').textContent=won(c.ab);
+  $('#rentLbl').textContent=`임대료 · 급여 ${c.di}일/${N}일 · ${stageName} ${rPct}%`;
+  $('#rentBase').textContent=won(c.base); $('#rentBonin').textContent=won(c.rb); $('#rentGong').textContent=won(c.rg);
+  $('#sgBase').textContent=won(c.totB); $('#sgBonin').textContent=won(c.totP); $('#sgGong').textContent=won(c.totG);
+}
+
+function calcSplit(){
+  const {B,N,r1,d1,r2,d2,mask}=state;
+  const mB=mask?MASK_BASE:0, mP=mask?MASK_BONIN:0, mG=mask?MASK_GONG:0;
+  const [ra1,ra2]=abroadForSplit();
+  const A1=Math.max(0,Math.min(ra1,d1)), A2=Math.max(0,Math.min(ra2,d2));
+  const di1=d1-A1, di2=d2-A2, At=A1+A2;
+  const b1=di1>0?baseAmt(B,di1,N):0, p1=di1>0?bonin(B,di1,N,r1):0, g1=b1-p1;
+  const b2=di2>0?baseAmt(B,di2,N):0, p2=di2>0?bonin(B,di2,N,r2):0, g2=b2-p2;
+  const ab=At>0?baseAmt(B,At,N):0;
+  return {A1,A2,At,di1,di2,b1,p1,g1,b2,p2,g2,ab,mB,mP,mG,
+          totB:b1+b2+ab+mB, totP:p1+p2+ab+mP, totG:g1+g2+mG};
+}
+function renderSplit(){
+  const {N,r1,d1,r2,d2,mask}=state, warn=$('#warn2');
+  const tot=d1+d2;
+  if(d1<1||d2<1){ warn.style.display='block'; warn.textContent='두 구간 모두 사용일수를 입력하세요.'; }
+  else if(tot>N){ warn.style.display='block'; warn.textContent=`두 구간 합(${tot}일)이 해당 월 일수(${N}일)를 초과합니다. 확인하세요.`; }
+  else warn.style.display='none';
+  const c=calcSplit();
+  const pct=r=>r===0.5?'50%':'20%';
+  $('#s1lbl').textContent=`구간1 · 급여 ${c.di1}일 · 본인 ${pct(r1)}`;
+  $('#s2lbl').textContent=`구간2 · 급여 ${c.di2}일 · 본인 ${pct(r2)}`;
+  $('#s1base').textContent=won(c.b1); $('#s1bonin').textContent=won(c.p1); $('#s1gong').textContent=won(c.g1);
+  $('#s2base').textContent=won(c.b2); $('#s2bonin').textContent=won(c.p2); $('#s2gong').textContent=won(c.g2);
+  $('#maskRow').classList.toggle('hidden',!mask);
+  $('#abroadRow').classList.toggle('hidden',c.At<1);
+  $('#abLbl2').textContent=`✈️ 해외 ${c.At}일 · 100%`;
+  $('#abBase2').textContent=won(c.ab); $('#abBonin2').textContent=won(c.ab);
+  $('#stBase').textContent=won(c.totB); $('#stBonin').textContent=won(c.totP); $('#stGong').textContent=won(c.totG);
+}
+
+// ===== 초기화 / 복사 / 인쇄 =====
+function setSeg(id,val){ document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',Number(b.dataset.v)===val)); }
+$('#resetBtn').onclick=()=>{
+  Object.assign(state,{B:89000,mode:'single',N:31,rate:0.2,d:15,r1:0.5,d1:15,r2:0.2,d2:16,mask:0,abroad:0,abroadManual:0});
+  state.trips=[{dep:'',arr:''}];
+  setSeg('device',89000); setSeg('ndays',31); setSeg('stage',0.2); setSeg('stage1',0.5); setSeg('stage2',0.2); setSeg('mask',0); setSeg('abroad',0);
+  $('#tripBox').classList.add('hidden'); $('#abroadManual').value=0; renderTrips();
+  $('#tripSummary').textContent='여행 날짜를 입력하거나 해외일수를 직접 입력하세요'; $('#tripSummary').style.color='';
+  document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.v==='single'));
+  $('#usedays').value=15; $('#p1days').value=15; $('#p2days').value=16;
+  ['usedays','p1days','p2days'].forEach(i=>$('#'+i).max=31);
+  ['d1','d2','p1d1','p1d2','p2d1','p2d2'].forEach(i=>$('#'+i).value='');
+  $('#dresult').textContent='날짜를 선택하세요'; $('#dresult').style.color='';
+  initDefaults(); renderTrips();
+  switchMode(); render();
+};
+
+$('#copyBtn').onclick=async()=>{
+  const {B,N,mask}=state, dev=({76000:'수동형(76,000원)',89000:'자동형(89,000원)',126000:'이중형 BiPAP(126,000원)'})[B]||B+'원';
+  const maskLine=mask?`마스크(기본형) 20%: 본인 ${won(MASK_BONIN)} / 공단 ${won(MASK_GONG)}\n`:'';
+  const pct=r=>r===0.5?'50%':'20%';
+  let txt;
+  if(state.mode==='split'){
+    const c=calcSplit();
+    txt=`[양압기 본인부담금 정산 · 재처방 합산]\n양압기: ${dev} / 해당월 ${N}일\n`
+      +`구간1: 급여 ${c.di1}일, 본인 ${pct(state.r1)} → 본인 ${won(c.p1)} / 공단 ${won(c.g1)}\n`
+      +`구간2: 급여 ${c.di2}일, 본인 ${pct(state.r2)} → 본인 ${won(c.p2)} / 공단 ${won(c.g2)}\n`
+      +(c.At?`해외 체류 ${c.At}일(전액 100%): ${won(c.ab)}\n`:'')
+      +maskLine
+      +`합계: 본인부담금(현금영수증) ${won(c.totP)} / 공단부담금(세금계산서) ${won(c.totG)}`;
+  }else{
+    const {rate}=state, c=calcSingle();
+    txt=`[양압기 본인부담금 정산]\n양압기: ${dev} / 해당월 ${N}일 / 사용 ${c.d}일 / 본인 ${pct(rate)}\n`
+      +`기준금액 합계: ${won(c.totB)}\n`
+      +`임대료 본인부담(급여 ${c.di}일, ${pct(rate)}): ${won(c.rb)}\n`
+      +(c.A?`해외 체류 ${c.A}일(전액 100%): ${won(c.ab)}\n`:'')
+      +(mask?`마스크 본인부담(20%): ${won(MASK_BONIN)}\n`:'')
+      +`본인부담금 합계(현금영수증): ${won(c.totP)}\n`
+      +`공단부담금 합계(세금계산서): ${won(c.totG)}`;
+  }
+  try{ await navigator.clipboard.writeText(txt); flash('#copyBtn','✅ 복사됨'); }
+  catch(e){ prompt('복사할 내용:',txt); }
+};
+function flash(sel,msg){ const el=$(sel),o=el.textContent; el.textContent=msg; setTimeout(()=>el.textContent=o,1400); }
+$('#printBtn').onclick=()=>window.print();
+
+// ===== 전달(청구 대상 월) 기본값 — 매달 초 전달 청구 워크플로 =====
+const PM=(()=>{ const now=new Date(), y=now.getFullYear(), m=now.getMonth();
+  const z=n=>String(n).padStart(2,'0');
+  const fmt=t=>`${t.getFullYear()}-${z(t.getMonth()+1)}-${z(t.getDate())}`;
+  return {first:fmt(new Date(y,m-1,1)), mid:fmt(new Date(y,m-1,15)), last:fmt(new Date(y,m,0))};
+})();
+function initDefaults(){
+  state.trips=[{dep:PM.mid,arr:PM.mid}];
+  const set=(id,v)=>{ const el=$('#'+id); el.value=v; el.dispatchEvent(new Event('change')); };
+  set('p1d1',PM.first); set('p1d2',PM.mid);   // 구간2는 기존 로직으로 16일~말일 자동
+  set('d1',PM.first);                          // 종료일은 기존 로직으로 전달 말일 자동
+}
+initDefaults(); renderTrips(); switchMode(); render();
+
+// ===== 자체 검증 (콘솔) =====
+(function selfTest(){
+  const cases=[[76000,15,31,36770,18390,7360],[76000,1,31,2450,1230,490],[76000,30,31,73540,36770,14710],
+    [89000,30,31,86120,43060,17230],[89000,1,31,2870,1440,580],[76000,28,28,76000,38000,15200],[126000,31,31,126000,63000,25200]];
+  let ok=0;
+  cases.forEach(([B,d,N,eb,e5,e2])=>{
+    const b=baseAmt(B,d,N),p5=bonin(B,d,N,.5),p2=bonin(B,d,N,.2);
+    if(b===eb&&p5===e5&&p2===e2) ok++; else console.warn('FAIL',{B,d,N},b,p5,p2,'exp',eb,e5,e2);
+  });
+  console.log(`self-test: ${ok}/${cases.length} pass`);
+})();
+(function abroadTest(){
+  // 여행 7/10~7/15 → 해외 7/11~7/14(4일), 7/20~7/22 → 7/21(1일)
+  const save=state.trips;
+  state.trips=[{dep:'2026-07-10',arr:'2026-07-15'},{dep:'2026-07-20',arr:'2026-07-22'}];
+  const n=overlapDays(abroadIntervals(), Date.parse('2026-07-01'), Date.parse('2026-07-31'));
+  state.trips=save;
+  console.log('abroad-test:', n===5?'pass':'FAIL got '+n);
+})();
+</script>
+</body>
+</html>
