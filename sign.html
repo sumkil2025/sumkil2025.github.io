@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src https: http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'">
+<title>숨길 서명</title>
+
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#f1f5f9;color:#0f172a;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#app{display:flex;flex-direction:column;height:100%;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+#top{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+#top b{font-size:14px;color:#5f8f0e}
+#cnt{margin-left:auto;font-size:14px;color:#64748b;font-weight:700}
+#title{font-size:20px;font-weight:800;line-height:1.3}
+#who{font-size:17px;font-weight:700;color:#1d4ed8;margin:2px 0 10px}
+#docwrap{flex:1;min-height:90px;position:relative;margin-bottom:10px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;overflow:hidden}
+#docscrollS{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+#docimg{display:block;width:100%;height:auto}
+#docbig{position:absolute;right:8px;bottom:8px;flex:none;font-size:14px;padding:8px 12px;border-radius:999px;background:rgba(15,23,42,.82);color:#fff;border:0}
+#docnote{position:absolute;left:0;right:0;top:0;padding:6px 10px;font-size:12.5px;color:#475569;background:rgba(241,245,249,.92);pointer-events:none}
+#padwrap{position:relative;flex:none;height:min(30vh,56vw);min-height:130px}
+#app.nodoc #padwrap{height:min(52vh,82vw);min-height:150px}
+@media (orientation:landscape){
+  #padwrap,#app.nodoc #padwrap{flex:1;height:auto}
+  #app.sg:not(.nodoc){padding-left:calc(46vw + 22px)}
+  #app.sg:not(.nodoc) #docwrap{position:fixed;left:12px;top:12px;bottom:12px;width:46vw;margin:0;flex:none}
+}
+#pad{position:absolute;inset:0;width:100%;height:100%;background:#fff;border:2px dashed #94a3b8;border-radius:14px;touch-action:none}
+#hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:24px;pointer-events:none}
+.bt{display:flex;gap:10px;margin-top:12px;flex:none}
+button{flex:1;font:inherit;font-size:18px;font-weight:700;padding:15px 10px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;text-align:center}
+button.pri{flex:2;background:#5f8f0e;border-color:#5f8f0e;color:#fff}
+button:disabled{opacity:.45}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#msg{align-items:center;justify-content:center;text-align:center;gap:10px;font-size:19px;line-height:1.6;color:#334155;padding:20px;white-space:pre-line}
+#msg .big{font-size:44px}
+#msgBt{width:100%;max-width:420px}
+h1{font-size:22px;line-height:1.35;margin:6px 0 8px}
+.lead{font-size:17px;line-height:1.6;color:#334155;margin:0 0 12px}
+.note{font-size:16px;line-height:1.6;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;margin:0 0 12px;color:#78350f;white-space:pre-wrap;-webkit-user-select:text;user-select:text}
+ul.list{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.list li{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;font-size:16.5px;line-height:1.45}
+ul.list li b{display:block}
+ul.list li span{color:#1d4ed8;font-weight:700;font-size:15px}
+.small{font-size:14px;color:#64748b;line-height:1.6;margin:0 0 8px}
+#gateIn{font:inherit;font-size:28px;letter-spacing:6px;text-align:center;padding:14px 12px;border:2px solid #94a3b8;border-radius:14px;background:#fff;color:#0f172a;width:100%;max-width:320px;-webkit-user-select:text;user-select:text}
+#gateIn:focus{outline:none;border-color:#5f8f0e;box-shadow:0 0 0 3px rgba(95,143,14,.22)}
+#gateErr{color:#b91c1c;font-size:16px;font-weight:700;min-height:26px;margin:8px 0}
+#gate{align-items:center;text-align:center;padding-top:6vh}
+#rvList li{display:flex;align-items:center;gap:10px}
+#rvList .tx{flex:1;min-width:0}
+#rvList canvas{flex:none;width:120px;height:60px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+#rvList button{flex:none;font-size:15px;padding:9px 10px}
+#docfull{position:fixed;inset:0;z-index:20;background:#0f172a;display:flex;flex-direction:column}
+#docscroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+#docimg2{display:block;height:auto;background:#fff}
+#docbar{display:flex;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#0f172a}
+#docbar button{font-size:17px;padding:12px 10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app" class="nodoc">
+  <div id="top"><b id="shop">숨길 서명</b><span id="cnt"></span></div>
+
+  <div id="msg" class="pane"><div class="big" id="msgBig">✍</div><div id="msgText">서명 요청을 불러오는 중입니다…</div><div class="bt" id="msgBt" hidden><button id="msgBtn" class="pri" type="button">다시 시도</button></div></div>
+
+  <div id="gate" class="pane" hidden>
+    <h1>본인 확인</h1>
+    <p class="lead">환자분의 <b>생년월일 6자리</b>를 넣어 주세요.<br>(예: 1965년 3월 15일 → 650315)</p>
+    <input id="gateIn" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="6" placeholder="______">
+    <div id="gateErr"></div>
+    <div class="bt" style="width:100%;max-width:420px"><button id="gateOk" class="pri" type="button">확인</button></div>
+  </div>
+
+  <div id="intro" class="pane" hidden>
+    <div class="scroll">
+      <h1 id="inH"></h1>
+      <p class="lead" id="inLead"></p>
+      <div class="note" id="inNote" hidden></div>
+      <ul class="list" id="inList"></ul>
+      <p class="small" id="inExp"></p>
+      <p class="small">주민등록번호 뒷자리와 계좌 · 카드번호의 일부는 가려서 보여 드립니다. 서명은 암호화되어 업체로만 전달됩니다.</p>
+    </div>
+    <div class="bt"><button id="inGo" class="pri" type="button">서류 보고 서명하기</button></div>
+  </div>
+
+  <div id="sign" class="pane" hidden>
+    <div id="title"></div><div id="who"></div>
+    <div id="docwrap" hidden><div id="docscrollS"><img id="docimg" alt="서명할 서류"></div><div id="docnote">서명할 서류입니다 — 밀어서 읽어 보세요</div><button id="docbig" type="button">🔍 크게 보기</button></div>
+    <div id="padwrap"><canvas id="pad"></canvas><div id="hint">여기에 서명하세요</div></div>
+    <div class="bt"><button id="erase" type="button">다시 쓰기</button><button id="ok" class="pri" type="button">서명 확인</button></div>
+  </div>
+
+  <div id="review" class="pane" hidden>
+    <div class="scroll">
+      <h1>서명을 확인해 주세요</h1>
+      <p class="lead">아래 서명이 맞으면 <b>보내기</b>를 눌러 주세요.</p>
+      <ul class="list" id="rvList"></ul>
+    </div>
+    <div class="bt"><button id="rvSend" class="pri" type="button">보내기</button></div>
+  </div>
+</div>
+<div id="docfull" hidden><div id="docscroll"><img id="docimg2" alt="서명할 서류(크게)"></div><div id="docbar"><button id="doczo" type="button">－ 작게</button><button id="doczi" type="button">＋ 크게</button><button id="docclose" class="pri" type="button">닫기</button></div></div>
+<script>/*!
+ * 숨길 서명
+ * © 2026 주식회사 숨길 (SUMGIL Co., Ltd.) All rights reserved.
+ */
+!function(){"use strict";var t=function(t){return document.getElementById(t)},e=new TextEncoder,n=new TextDecoder,r=[83,71,76,49],i="sumgil-sign.anveer2.workers.dev";function o(t){for(var e=atob(t),n=new Uint8Array(e.length),r=0;r<e.length;r++)n[r]=e.charCodeAt(r);return n}var c=function(){var t={};String(location.hash||"").replace(/^#/,"").split("&").forEach(function(e){var n=e.indexOf("=");n>0&&(t[e.slice(0,n)]=decodeURIComponent(e.slice(n+1)))});var e=i.split(",").map(function(t){return t.trim().replace(/\/+$/,"")}).filter(Boolean),n=String(t.m||e[0]||""),r=String(t.i||""),o=null;if(!/^[A-Za-z0-9._:\/-]{4,200}$/.test(n)||/\/\//.test(n)||!/^[A-Za-z0-9_-]{22}$/.test(r)||!/^[A-Za-z0-9_-]{43}$/.test(String(t.k||"")))return null;try{o=function(t){for(t=String(t).replace(/-/g,"+").replace(/_/g,"/");t.length%4;)t+="=";for(var e=atob(t),n=new Uint8Array(e.length),r=0;r<e.length;r++)n[r]=e.charCodeAt(r);return n}(t.k)}catch(t){return null}if(32!==o.length)return null;var c=/^(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(n);if(!c&&e.indexOf(n.replace(/\/+$/,""))<0)return null;var a=t.t?parseInt(t.t,36):0;return{base:(c?"http://":"https://")+n.replace(/\/+$/,""),id:r,k:o,gate:"1"===t.g,fresh:a>0&&Date.now()/6e4-a<4}}();function a(){var t,e=0;for(t=0;t<arguments.length;t++)e+=arguments[t].length;var n=new Uint8Array(e),r=0;for(t=0;t<arguments.length;t++)n.set(arguments[t],r),r+=arguments[t].length;return n}function l(t,n){return crypto.subtle.importKey("raw",a(c.k,e.encode("|"+(n||""))),"PBKDF2",!1,["deriveKey"]).then(function(e){return crypto.subtle.deriveKey({name:"PBKDF2",salt:t,iterations:15e4,hash:"SHA-256"},e,{name:"AES-GCM",length:256},!1,["encrypt","decrypt"])})}var u=["msg","gate","intro","sign","review"];function d(e){u.forEach(function(n){t(n).hidden=n!==e}),t("app").classList.toggle("sg","sign"===e),"sign"!==e&&(t("cnt").textContent="",t("docfull").hidden=!0);var n=document.activeElement;if(n&&n.blur&&n!==document.body&&"gate"!==e)try{n.blur()}catch(t){}}function s(e,n,r,i){t("msgText").textContent=e,t("msgBig").textContent=n||"✍",t("msgBt").hidden=!r,r&&(t("msgBtn").textContent=r,t("msgBtn").onclick=i),d("msg")}var h=null,f=null,g="",p=[],v={},m=0,w=!1,C=!1;function y(t){return fetch(c.base+"/b/"+c.id+t,{cache:"no-store",credentials:"omit"})}function E(){var t=c.fresh?14:2,e=0;return function n(){return y("/req").then(function(r){if(404===r.status){if(++e<t)return s(c.fresh?"서명 요청을 준비하는 중입니다…\n잠시만 기다려 주세요.":"서명 요청을 불러오는 중입니다…"),(o=c.fresh?5e3:2500,new Promise(function(t){setTimeout(t,o)})).then(n);var i=new Error("없음");throw i.gone=!0,i}var o;if(!r.ok)throw new Error("응답 "+r.status);return r.arrayBuffer()}).then(function(t){return new Uint8Array(t)})}()}function x(i){return function(t,n,i){if(t.length<49||t[0]!==r[0]||t[1]!==r[1]||t[2]!==r[2]||t[3]!==r[3])return Promise.reject(new Error("꼴"));var o=t.slice(5,21),a=t.slice(21,33),u=t.slice(33);return l(o,i).then(function(t){return crypto.subtle.decrypt({name:"AES-GCM",iv:a,additionalData:e.encode(n+":"+c.id)},t,u)}).then(function(t){return new Uint8Array(t)})}(f,"req",i).then(function(e){var r=JSON.parse(n.decode(e));if(!r||1!==r.v||!Array.isArray(r.fields)||!r.fields.length||r.fields.length>20)throw new Error("꼴");if(r.fields=r.fields.filter(function(t){return t&&"string"==typeof t.id&&/^[A-Za-z0-9]{1,12}$/.test(t.id)}),!r.fields.length)throw new Error("꼴");return h=r,g=i,f=null,p=(Array.isArray(r.pages)?r.pages:[]).slice(0,20).map(function(t){try{return URL.createObjectURL(new Blob([o(t)],{type:"image/jpeg"}))}catch(t){return""}}),r.pages=null,y("/stat").then(function(t){return t.ok?t.json():{}}).catch(function(){return{}}).then(function(e){!function(e){t("shop").textContent=b(h.shop,30)||"숨길 서명",t("inH").textContent=e?"이미 서명을 보내셨습니다":(b(h.shop,30)||"업체")+"에서 서명을 요청했습니다",t("inLead").textContent=(h.name?b(h.name,20)+" 님, ":"")+(e?"다시 서명하시면 앞에 보낸 서명 대신 새 서명이 전달됩니다. 그대로 두시려면 이 창을 닫으세요.":"아래 서류를 읽어 보시고 서명해 주세요. 서명은 "+h.fields.length+"곳입니다.");var n=b(h.note,300).trim();t("inNote").hidden=!n,t("inNote").textContent=n;var r=t("inList");r.textContent="",h.fields.forEach(function(t){var e=document.createElement("li"),n=document.createElement("b"),i=document.createElement("span");n.textContent=b(t.title,60),i.textContent=b(t.who,40),e.appendChild(n),e.appendChild(i),r.appendChild(e)});var i=h.exp>0?new Date(1e3*h.exp):null;t("inExp").textContent=i?"이 주소는 "+(i.getMonth()+1)+"월 "+i.getDate()+"일까지 열립니다."+(h.tel?" 문의: "+b(h.tel,20):""):h.tel?"문의: "+b(h.tel,20):"",t("inGo").textContent=e?"다시 서명하기":"서류 보고 서명하기",d("intro")}(!(!e||!e.res))})})}function b(t,e){return String(null==t?"":t).slice(0,e||80)}t("gateIn").addEventListener("input",function(){this.value=this.value.replace(/\D/g,"").slice(0,6),t("gateErr").textContent=""}),t("gateIn").addEventListener("keydown",function(e){"Enter"===e.key&&t("gateOk").click()}),t("gateOk").onclick=function(){var e=t("gateIn").value.replace(/\D/g,"");6===e.length?(t("gateOk").disabled=!0,t("gateErr").textContent="확인하는 중입니다…",x(e).catch(function(){t("gateErr").textContent="생년월일이 맞지 않습니다. 다시 넣어 주세요.",t("gateIn").value="";try{t("gateIn").focus()}catch(t){}}).then(function(){t("gateOk").disabled=!1})):t("gateErr").textContent="숫자 6자리를 넣어 주세요."},t("inGo").onclick=function(){v={},w=!1,P(0)};var k=t("pad"),A=k.getContext("2d"),S=[],L=null,U=0,M=0,D=1;function T(){var t=k.getBoundingClientRect();if(t.width){var e=Math.min(window.devicePixelRatio||1,2);if(U&&U!==t.width){var n=t.width/U;S=S.map(function(t){return t.map(function(t){return Math.round(t*n*10)/10})})}U=t.width,M=t.height,D=e,k.width=Math.round(t.width*e),k.height=Math.round(t.height*e),I()}}function B(t,e,n,r){t.lineCap="round",t.lineJoin="round",t.lineWidth=r,t.strokeStyle="#0f172a",e.forEach(function(e){t.beginPath(),t.moveTo(e[0]*n,e[1]*n),2===e.length&&t.lineTo(e[0]*n+.1,e[1]*n);for(var r=2;r<e.length;r+=2)t.lineTo(e[r]*n,e[r+1]*n);t.stroke()})}function I(){A.clearRect(0,0,k.width,k.height),B(A,S,D,3*D),t("hint").hidden=S.length>0}function O(t){var e=k.getBoundingClientRect();return[Math.round(10*(t.clientX-e.left))/10,Math.round(10*(t.clientY-e.top))/10]}function R(t){if(L){L=null;try{k.releasePointerCapture(t.pointerId)}catch(t){}}}function P(e){m=e;var n=h.fields[e];S=[],L=null,U=0,t("title").textContent=b(n.title,60),t("who").textContent=b(n.who,40)+" 서명",t("cnt").textContent=e+1+" / "+h.fields.length;var r="number"==typeof n.pg&&p[n.pg]||"";t("docwrap").hidden=!r,t("app").classList.toggle("nodoc",!r),r?(t("docimg").src=r,t("docscrollS").scrollTop=0):t("docimg").removeAttribute("src"),t("hint").textContent="여기에 서명하세요",t("ok").textContent=w||e===h.fields.length-1?"서명 확인":"서명 확인 ▶ 다음",d("sign"),setTimeout(T,30)}k.addEventListener("pointerdown",function(t){if(!(t.button>0)){t.preventDefault();var e=O(t);L=[e[0],e[1]],S.push(L);try{k.setPointerCapture(t.pointerId)}catch(t){}I()}}),k.addEventListener("pointermove",function(t){if(L){t.preventDefault();var e=t.getCoalescedEvents?t.getCoalescedEvents():[];(e.length?e:[t]).forEach(function(t){var e=O(t),n=L.length;Math.hypot(e[0]-L[n-2],e[1]-L[n-1])>=1.2&&L.push(e[0],e[1])}),I()}}),k.addEventListener("pointerup",R),k.addEventListener("pointercancel",R),window.addEventListener("resize",function(){t("sign").hidden||T()}),document.addEventListener("touchmove",function(t){var e=t.target;e&&e.closest&&e.closest("#docscrollS,#docscroll,.scroll")||t.preventDefault()},{passive:!1}),t("docimg").addEventListener("load",function(){t("sign").hidden||T()}),t("erase").onclick=function(){S=[],I()},t("ok").onclick=function(){if(!S.length)return t("hint").hidden=!1,void(t("hint").textContent="서명을 먼저 해 주세요");var e=0;if(S.forEach(function(t){e+=t.length}),S.length>400||e>6e4)return S=[],I(),void(t("hint").textContent="서명이 너무 깁니다 — 다시 써 주세요");v[h.fields[m].id]={strokes:S.map(function(t){return t.slice()}),w:U,h:M},!w&&m<h.fields.length-1?P(m+1):j()};var $=1;function z(e){$=Math.min(4,Math.max(1,e)),t("docimg2").style.width=100*$+"%"}function j(){w=!0;var e=t("rvList");e.textContent="",h.fields.forEach(function(t,n){var r=v[t.id],i=document.createElement("li"),o=document.createElement("div"),c=document.createElement("b"),a=document.createElement("span"),l=document.createElement("canvas"),u=document.createElement("button");if(o.className="tx",c.textContent=b(t.title,60),a.textContent=b(t.who,40),o.appendChild(c),o.appendChild(a),l.width=240,l.height=120,r){var d=l.getContext("2d"),s=Math.min(240/r.w,120/r.h);d.translate((240-r.w*s)/2,(120-r.h*s)/2),B(d,r.strokes,s,Math.max(1.6,3*s))}u.type="button",u.textContent="다시 서명",u.onclick=function(){P(n)},i.appendChild(o),i.appendChild(l),i.appendChild(u),e.appendChild(i)}),t("rvSend").disabled=!1,d("review")}t("docbig").onclick=function(){var e=t("docimg").getAttribute("src");e&&(t("docimg2").src=e,z(1.6),t("docfull").hidden=!1,t("docscroll").scrollTop=0,t("docscroll").scrollLeft=0)},t("doczi").onclick=function(){z(1.35*$)},t("doczo").onclick=function(){z($/1.35)},t("docclose").onclick=function(){t("docfull").hidden=!0,t("sign").hidden||T()},t("rvSend").onclick=function(){if(!C){var n=h.fields.filter(function(t){return!v[t.id]});if(n.length)P(h.fields.indexOf(n[0]));else C=!0,t("rvSend").disabled=!0,s("서명을 보내는 중입니다…"),function(t,n,i){var o=crypto.getRandomValues(new Uint8Array(16)),u=crypto.getRandomValues(new Uint8Array(12));return l(o,i).then(function(r){return crypto.subtle.encrypt({name:"AES-GCM",iv:u,additionalData:e.encode(n+":"+c.id)},r,t)}).then(function(t){return a(new Uint8Array(r),new Uint8Array([i?1:0]),o,u,new Uint8Array(t))})}(e.encode(JSON.stringify({v:1,at:(new Date).toISOString(),sigs:v})),"res",g).then(function(t){return fetch(c.base+"/b/"+c.id+"/res",{method:"PUT",headers:{"Content-Type":"application/octet-stream"},body:t,cache:"no-store",credentials:"omit"})}).then(function(t){if(404===t.status){var e=new Error("없음");throw e.gone=!0,e}if(!t.ok)throw new Error("응답 "+t.status);v={},S=[],p.forEach(function(t){if(t)try{URL.revokeObjectURL(t)}catch(t){}}),p=[],h=null,s("서명을 보냈습니다.\n감사합니다. 이 창은 닫으셔도 됩니다.","✔")}).catch(function(t){t&&t.gone?s("기한이 지났거나 이미 처리된 요청이라 보내지 못했습니다.\n업체에 문의해 주세요.","⚠"):s("보내지 못했습니다.\n인터넷 연결을 확인하고 다시 눌러 주세요.","⚠","다시 보내기",function(){j()})}).then(function(){C=!1})}},function e(){c?window.crypto&&crypto.subtle?(s("서명 요청을 불러오는 중입니다…"),E().then(function(e){return f=e,c.gate||1&e[4]?(t("gateErr").textContent="",d("gate"),void setTimeout(function(){try{t("gateIn").focus()}catch(t){}},60)):x("")}).catch(function(t){t&&t.gone?s("기한이 지났거나 이미 처리된 요청입니다.\n업체에 문의해 주세요.","⚠"):s("불러오지 못했습니다.\n인터넷 연결을 확인하고 다시 눌러 주세요.","⚠","다시 시도",e)})):s("이 브라우저에서는 열 수 없습니다.\n주소를 길게 눌러 크롬이나 사파리로 열어 주세요.","⚠"):s("주소가 잘렸거나 맞지 않습니다.\n받으신 문자 · 카카오톡의 주소를 끝까지 눌러 주세요.","⚠")}()}();</script>
+</body>
+</html>
